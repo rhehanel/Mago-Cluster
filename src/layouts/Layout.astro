@@ -195,28 +195,35 @@ const getNavBaseAngle = (idx: number) => {
 		let currentSweep = 0;
 		let targetSweep = 0;
 		let sweepStart = 0;
-		let sweepAnimStart = 0;
+		let sweepAnimStart: number | null = null;
 		let sweepRafId: number | null = null;
 		let isHoverOpen = false;
 		let isClickOpen = false;
 
 		const buildPieClipPath = (sweepDeg: number): string => {
 			if (sweepDeg <= 0.1) return 'polygon(50% 50%, 50% 50%, 50% 50%)';
-			if (sweepDeg >= 359.9) return 'none';
+			if (sweepDeg >= 359.9) return '';
 
 			const startDeg = -120;
+			const endDeg = startDeg + sweepDeg;
 			const points: string[] = ['50% 50%'];
+
 			const pushRay = (deg: number) => {
 				const rad = (deg * Math.PI) / 180;
-				const x = 50 + 150 * Math.sin(rad);
-				const y = 50 - 150 * Math.cos(rad);
+				const dx = Math.sin(rad);
+				const dy = -Math.cos(rad);
+				const scale = 50 / Math.max(Math.abs(dx), Math.abs(dy));
+				const x = Math.max(0, Math.min(100, 50 + scale * dx));
+				const y = Math.max(0, Math.min(100, 50 + scale * dy));
 				points.push(`${x.toFixed(2)}% ${y.toFixed(2)}%`);
 			};
 
 			pushRay(startDeg);
-			const endDeg = startDeg + sweepDeg;
-			for (let step = startDeg + 45; step < endDeg; step += 45) {
-				pushRay(step);
+			const corners = [-45, 45, 135, 225];
+			for (const c of corners) {
+				if (c > startDeg && c < endDeg) {
+					pushRay(c);
+				}
 			}
 			pushRay(endDeg);
 
@@ -225,10 +232,16 @@ const getNavBaseAngle = (idx: number) => {
 
 		const applySweep = (deg: number) => {
 			currentSweep = deg;
+			const isVisible = deg > 0.1 || targetSweep > 0;
+			nav.classList.toggle('is-pie-visible', isVisible);
+			if (!isVisible) {
+				(pie.style as any).webkitClipPath = '';
+				pie.style.clipPath = '';
+				return;
+			}
 			const clip = buildPieClipPath(deg);
 			(pie.style as any).webkitClipPath = clip;
 			pie.style.clipPath = clip;
-			nav.classList.toggle('is-pie-visible', deg > 0.1 || targetSweep > 0);
 		};
 
 		const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -236,9 +249,10 @@ const getNavBaseAngle = (idx: number) => {
 			t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 		const tickSweep = (now: number) => {
+			if (sweepAnimStart === null) sweepAnimStart = now;
 			const isOpening = targetSweep > sweepStart;
 			const duration = isOpening ? 1150 : 950;
-			const rawT = Math.min(1, (now - sweepAnimStart) / duration);
+			const rawT = Math.max(0, Math.min(1, (now - sweepAnimStart) / duration));
 			const eased = isOpening ? easeOutCubic(rawT) : easeInOutCubic(rawT);
 			const nextDeg = sweepStart + (targetSweep - sweepStart) * eased;
 			applySweep(nextDeg);
@@ -247,6 +261,7 @@ const getNavBaseAngle = (idx: number) => {
 				sweepRafId = requestAnimationFrame(tickSweep);
 			} else {
 				sweepRafId = null;
+				sweepAnimStart = null;
 				applySweep(targetSweep);
 			}
 		};
@@ -263,7 +278,7 @@ const getNavBaseAngle = (idx: number) => {
 			}
 			targetSweep = nextTarget;
 			sweepStart = currentSweep;
-			sweepAnimStart = performance.now();
+			sweepAnimStart = null;
 			nav.classList.toggle('is-pie-visible', nextTarget > 0 || currentSweep > 0.1);
 			sweepRafId = requestAnimationFrame(tickSweep);
 		};
@@ -479,15 +494,6 @@ const getNavBaseAngle = (idx: number) => {
 			if (e.pointerType === 'touch' || !hoverFineQuery.matches) return;
 			isHoverOpen = false;
 			syncMenuOpenState();
-		});
-
-		nav.addEventListener('focusin', (e) => {
-			if (e.target instanceof Element && e.target.matches(':focus-visible')) {
-				if (!isClickOpen && !isHoverOpen) {
-					isClickOpen = true;
-					syncMenuOpenState();
-				}
-			}
 		});
 
 		trigger.addEventListener('click', (e) => {

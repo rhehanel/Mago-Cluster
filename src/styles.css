@@ -249,11 +249,9 @@ hr {
   border-radius: 50%;
   background: radial-gradient(circle, #d47979 58%, #7b0513 100%);
   overflow: hidden;
-  visibility: hidden;
+  opacity: 0;
   pointer-events: none;
   touch-action: none;
-  -webkit-clip-path: polygon(50% 50%, 50% 50%, 50% 50%);
-  clip-path: polygon(50% 50%, 50% 50%, 50% 50%);
   z-index: 1;
 }
 
@@ -265,8 +263,9 @@ hr {
   cursor: grabbing;
 }
 
-.navigation.is-pie-visible .nav-pie {
-  visibility: visible;
+.navigation.is-pie-visible .nav-pie,
+.navigation.is-open .nav-pie {
+  opacity: 1;
   pointer-events: auto;
 }
 
