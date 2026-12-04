@@ -1,6 +1,10 @@
 ---
 import GlobalImage from '../GlobalImage.astro';
-import { extractNestedString, normalizeExternalOrRelativeLink } from '../../utils/url';
+import {
+  extractNestedString,
+  normalizeExternalOrRelativeLink,
+  resolveLinkTooltipTitle,
+} from '../../utils/url';
 
 interface Props {
   rowImages?: any;
@@ -29,6 +33,23 @@ function resolveGridSpan(item: any): string {
   }
   return '12';
 }
+
+const resolvedImages = await Promise.all(
+  images.map(async (currItem: any) => {
+    const rawLink = extractNestedString(currItem.link);
+    const linkUrl = normalizeExternalOrRelativeLink(rawLink);
+    const linkTooltipTitle = linkUrl
+      ? await resolveLinkTooltipTitle(linkUrl, currItem.linkTitle)
+      : '';
+    return {
+      currItem,
+      altText: currItem.alt || '',
+      showCaption: currItem.caption === true,
+      linkUrl,
+      linkTooltipTitle,
+    };
+  })
+);
 ---
 
 <div
@@ -38,12 +59,7 @@ function resolveGridSpan(item: any): string {
     alignItems: alignItems,
   }}
 >
-  {images.map((currItem: any) => {
-    const altText = currItem.alt || '';
-    const showCaption = currItem.caption === true;
-    const rawLink = extractNestedString(currItem.link);
-    const linkUrl = normalizeExternalOrRelativeLink(rawLink);
-
+  {resolvedImages.map(({ currItem, altText, showCaption, linkUrl, linkTooltipTitle }) => {
     const span = resolveGridSpan(currItem);
     const spanPct = `${(Number(span) / 12) * 100}%`;
 
@@ -77,7 +93,13 @@ function resolveGridSpan(item: any): string {
       <div class={itemClass} style={itemStyle}>
         <div class={`image-wrapper ${isStretch ? 'is-stretch' : 'is-natural'}`}>
           {linkUrl ? (
-            <a href={linkUrl} target="_blank" rel="noopener noreferrer" class="image-link">
+            <a
+              href={linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="image-link"
+              data-cursor-title={linkTooltipTitle || undefined}
+            >
               <GlobalImage src={currItem.image} alt={altText} imgStyle={imgStyle} />
             </a>
           ) : (

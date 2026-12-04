@@ -136,13 +136,36 @@ img {
   display: block;
 }
 
+@property --bg-pulse {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 20%;
+}
+
+@keyframes bg-breathe {
+  0%,
+  100% {
+    --bg-pulse: 20%;
+  }
+  50% {
+    --bg-pulse: 20.2%;
+  }
+}
+
 body {
   display: block;
   position: inherit;
   width: 100%;
   height: 100vh;
   /*  background:#d47979;*/
-  background: repeating-radial-gradient(#7b0513 , #d47979 20%);
+  background: repeating-radial-gradient(#7b0513, #d47979 var(--bg-pulse));
+  animation: bg-breathe 8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body {
+    animation: none;
+  }
 }
 
 hr {

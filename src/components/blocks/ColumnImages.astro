@@ -1,6 +1,10 @@
 ---
 import GlobalImage from '../GlobalImage.astro';
-import { extractNestedString, normalizeExternalOrRelativeLink } from '../../utils/url';
+import {
+  extractNestedString,
+  normalizeExternalOrRelativeLink,
+  resolveLinkTooltipTitle,
+} from '../../utils/url';
 
 interface Props {
   columnImages?: any;
@@ -17,6 +21,23 @@ const containerHeight = useScroll ? (data?.scrollable?.value?.containerHeight ||
 
 const rawImages = data?.images?.value || data?.images || [];
 const images = Array.isArray(rawImages) ? rawImages : [];
+
+const resolvedImages = await Promise.all(
+  images.map(async (item: any) => {
+    const rawLink = extractNestedString(item.link);
+    const linkUrl = normalizeExternalOrRelativeLink(rawLink);
+    const linkTooltipTitle = linkUrl
+      ? await resolveLinkTooltipTitle(linkUrl, item.linkTitle)
+      : '';
+    return {
+      item,
+      altText: item.alt || '',
+      showCaption: item.caption === true,
+      linkUrl,
+      linkTooltipTitle,
+    };
+  })
+);
 ---
 
 <div 
@@ -26,12 +47,7 @@ const images = Array.isArray(rawImages) ? rawImages : [];
     height: containerHeight,
     overflowY: useScroll ? 'scroll' : 'visible',
   }}>
-  {images.map((item: any) => {
-    const altText = item.alt || '';
-    const showCaption = item.caption === true;
-    const rawLink = extractNestedString(item.link);
-    const linkUrl = normalizeExternalOrRelativeLink(rawLink);
-
+  {resolvedImages.map(({ item, altText, showCaption, linkUrl, linkTooltipTitle }) => {
     const customImgStyle = {
       width: '100%',
       height: 'auto',
@@ -42,7 +58,13 @@ const images = Array.isArray(rawImages) ? rawImages : [];
     return (
       <div class="image-item" style={{ width: '100%' }}>
         {linkUrl ? (
-          <a href={linkUrl} target="_blank" rel="noopener noreferrer" class="image-link">
+          <a
+            href={linkUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="image-link"
+            data-cursor-title={linkTooltipTitle || undefined}
+          >
             <GlobalImage src={item.image} alt={altText} imgStyle={customImgStyle} />
           </a>
         ) : (

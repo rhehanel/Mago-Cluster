@@ -32,6 +32,10 @@ export const customBlocks = fields.blocks(
           publicPath: '../../assets/images/blocks/',
         }),
         link: fields.url({ label: 'Link URL (Optional)' }),
+        linkTitle: fields.text({
+          label: 'Link Title (Optional)',
+          description: '링크 호버 시 커서 옆에 표시될 제목 (비워두면 자동 추출)',
+        }),
         alt: fields.text({ label: 'Alt Text (Optional)' }),
       }),
     },
@@ -69,6 +73,10 @@ export const customBlocks = fields.blocks(
               label: "Show alt text as a Caption"
             }),
             link: fields.url({ label: 'Link URL (Optional)' }),
+            linkTitle: fields.text({
+              label: 'Link Title (Optional)',
+              description: '링크 호버 시 커서 옆에 표시될 제목 (비워두면 자동 추출)',
+            }),
           }),
           { label: 'Images', itemLabel: props => props.fields.alt.value || 'Image' }
         ),
@@ -113,6 +121,10 @@ export const customBlocks = fields.blocks(
               label: "Show alt text as a Caption"
             }),
             link: fields.url({ label: 'Link URL (Optional)' }),
+            linkTitle: fields.text({
+              label: 'Link Title (Optional)',
+              description: '링크 호버 시 커서 옆에 표시될 제목 (비워두면 자동 추출)',
+            }),
             gridSpan: gridSpanField,
             height: fields.text({ label: 'Height (Optional, e.g. 150px)' }),
           }),
