@@ -1,0 +1,26 @@
+---
+import { getCollection } from 'astro:content';
+import TaxonomyArchive from '../../components/TaxonomyArchive.astro';
+import { stripContentExtension, toTaxonomySlug } from '../../utils/slug';
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  const allMediaTypes = await getCollection('mediaTypes');
+  return allMediaTypes.map((mediaType) => ({
+    params: { slug: toTaxonomySlug(mediaType.id) },
+    props: { mediaType, baseName: stripContentExtension(mediaType.id) },
+  }));
+}
+
+const { mediaType, baseName } = Astro.props;
+---
+
+<TaxonomyArchive
+  taxonomyEntry={mediaType}
+  baseName={baseName}
+  field="mediaTypes"
+  label="Media Type"
+  heading="Related Items"
+  descriptionClass="media-type-description"
+/>

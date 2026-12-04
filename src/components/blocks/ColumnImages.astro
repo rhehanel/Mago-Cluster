@@ -1,5 +1,6 @@
 ---
 import GlobalImage from '../GlobalImage.astro';
+import { extractNestedString, normalizeExternalOrRelativeLink } from '../../utils/url';
 
 interface Props {
   columnImages?: any;
@@ -7,21 +8,6 @@ interface Props {
 
 const props = Astro.props;
 const data = props.columnImages?.columnImages ? props.columnImages.columnImages : (props.columnImages ?? props);
-
-function extractString(input: any): string {
-  if (!input) return '';
-  if (typeof input === 'string') return input;
-  if (typeof input === 'function' || typeof input !== 'object') return '';
-  if (typeof input.link === 'string') return input.link;
-  if (typeof input.url === 'string') return input.url;
-  if (typeof input.value === 'string') return input.value;
-
-  for (const key of Object.keys(input)) {
-    const found = extractString(input[key]);
-    if (found && typeof found === 'string' && !found.includes('native code')) return found;
-  }
-  return '';
-}
 
 const containerWidth = data?.containerWidth || '100%';
 
@@ -43,8 +29,8 @@ const images = Array.isArray(rawImages) ? rawImages : [];
   {images.map((item: any) => {
     const altText = item.alt || '';
     const showCaption = item.caption === true;
-    const rawLink = extractString(item.link);
-    const linkUrl = (rawLink.startsWith('http://') || rawLink.startsWith('https://') || rawLink.startsWith('/')) ? rawLink : '';
+    const rawLink = extractNestedString(item.link);
+    const linkUrl = normalizeExternalOrRelativeLink(rawLink);
 
     const customImgStyle = {
       width: '100%',
@@ -60,7 +46,9 @@ const images = Array.isArray(rawImages) ? rawImages : [];
             <GlobalImage src={item.image} alt={altText} imgStyle={customImgStyle} />
           </a>
         ) : (
-          <GlobalImage src={item.image} alt={altText} imgStyle={customImgStyle} />
+          <button type="button" class="image-link image-lightbox-trigger" data-lightbox-trigger aria-label={altText ? `${altText} 크게 보기` : '이미지 크게 보기'}>
+            <GlobalImage src={item.image} alt={altText} imgStyle={customImgStyle} />
+          </button>
         )}
         {showCaption && altText && (
           <p class="image-caption">{altText}</p>

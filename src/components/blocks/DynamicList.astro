@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+import { matchesReference } from '../../utils/slug';
 
 interface Props {
   data?: {
@@ -8,6 +9,7 @@ interface Props {
     filterByPerson?: string;
     filterByArtist?: string;
     filterByTag?: string;
+    filterByMediaType?: string;
     limit?: number;
   };
 }
@@ -22,21 +24,7 @@ const entries = source === 'posts'
 
 const personFilter = data.filterByPerson || data.filterByArtist || '';
 const tagFilter = data.filterByTag || '';
-
-function relationshipValue(value: any): string {
-  if (typeof value === 'string') return value;
-  if (value && typeof value.value === 'string') return value.value;
-  return '';
-}
-
-function makeSlug(str: string): string {
-  return str.toLowerCase().trim().replace(/\s+/g, '-');
-}
-
-function matchesReference(value: unknown, reference: string): boolean {
-  const candidate = relationshipValue(value);
-  return Boolean(candidate && makeSlug(candidate) === makeSlug(reference));
-}
+const mediaTypeFilter = data.filterByMediaType || '';
 
 function hasPerson(entry: any, reference: string): boolean {
   if (!reference) return true;
@@ -55,8 +43,16 @@ function hasTag(entry: any, reference: string): boolean {
   return tags.some((item: any) => matchesReference(item, reference));
 }
 
+function hasMediaType(entry: any, reference: string): boolean {
+  if (!reference) return true;
+  const mediaTypes = Array.isArray(entry.data.mediaTypes) ? entry.data.mediaTypes : [];
+  return mediaTypes.some((item: any) => matchesReference(item, reference));
+}
+
 const filteredEntries = entries.filter((entry: any) =>
-  hasPerson(entry, personFilter) && hasTag(entry, tagFilter),
+  hasPerson(entry, personFilter) &&
+  hasTag(entry, tagFilter) &&
+  hasMediaType(entry, mediaTypeFilter),
 );
 
 const limit = Number.isFinite(data.limit) && Number(data.limit) > 0

@@ -478,6 +478,15 @@ export function createOrderedContentBlocks({
                 collection: 'tags',
               }),
             },
+            mediaTypes: {
+              label: 'From Media Types List',
+              itemLabel: (props: any) =>
+                props.value ? `Media Type: ${props.value}` : 'Select a Media Type',
+              schema: fields.relationship({
+                label: 'Select list item from Media Types list',
+                collection: 'mediaTypes',
+              }),
+            },
           },
           {
             label: 'List Items',
@@ -509,6 +518,10 @@ export function createOrderedContentBlocks({
         filterByTag: fields.relationship({
           label: 'Filter by Tag',
           collection: 'tags',
+        }),
+        filterByMediaType: fields.relationship({
+          label: 'Filter by Media Type',
+          collection: 'mediaTypes',
         }),
         limit: fields.integer({
           label: 'Item Limit',

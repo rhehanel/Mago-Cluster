@@ -1,6 +1,6 @@
 ---
 export interface ManualListItem {
-  discriminant: 'text' | 'artist' | 'works' | 'posts' | 'tag';
+  discriminant: 'text' | 'artist' | 'works' | 'posts' | 'archives' | 'people' | 'tag' | 'mediaTypes';
   value: { name?: string; link?: string } | string | null;
 }
 
@@ -39,16 +39,17 @@ const list = data?.list || [];
         );
       }
 
-      // 2. Relationship 블록인 경우 (artist, works, posts, tag)
+      // 2. Relationship 블록인 경우 (artist, works, posts, archives, people, tag, mediaTypes)
       const slug = typeof item.value === 'string' ? item.value : '';
       const type = item.discriminant;
+      const routeType = type === 'tag' ? 'tags' : type;
 
       if (!slug) return null;
 
       return (
         <li>
           <span class="badge">[{type}]</span>
-          <a href={`/${type}/${slug}`}>{slug}</a>
+          <a href={`/${routeType}/${slug}`}>{slug}</a>
         </li>
       );
     })}
@@ -58,7 +59,6 @@ const list = data?.list || [];
 <style>
   .list-block {
     padding: 0.5rem;
-    font-size: 0.8rem;
     font-size: 0.7rem;
   }
   .list-block h3 {

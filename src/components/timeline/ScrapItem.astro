@@ -1,6 +1,8 @@
 ---
 import TimeDisplay from '../glob/TimeDisplay.astro';
 import GlobalImage from '../GlobalImage.astro';
+import VideoPlayer from '../blocks/VideoPlayer.astro';
+import ExcerptText from './ExcerptText.astro';
 
 interface Props {
   item: any;
@@ -17,6 +19,19 @@ const title = item.data.title;
     </a>
     {timeData && <TimeDisplay timeData={timeData} />}
   </div>
+  {item.data.previewMode === 'video' && item.video && (
+    <div class="thumb-wrap">
+      <a href={targetUrl}>
+        {item.video.isDirectFile ? (
+          <video src={item.video.url} autoplay loop muted playsinline style="width: 100%; display: block;" />
+        ) : item.video.isEmbed ? (
+          <iframe src={item.video.url} frameborder="0" allow="autoplay; encrypted-media" allowfullscreen style="width: 100%; border: none;" />
+        ) : (
+          <VideoPlayer {...item.video} />
+        )}
+      </a>
+    </div>
+  )}
   {item.thumbnail && (
     <div class="thumb-wrap">
       <a href={targetUrl}>
@@ -29,17 +44,8 @@ const title = item.data.title;
       </a>
     </div>
   )}
-  <a href={targetUrl}>{item.excerpt && 
-      <div class="excerpt">
-        {item.excerpt
-          .replace(/\\(\r?\n)/g, '$1') // 줄 끝에 붙은 \ 제거
-          .replace(/\\$/, '')          // 글자 수 자르기로 맨 끝에 남은 \ 제거
-          .split(/\n{2,}/)             // 그냥 엔터(연 구분) 기준으로만 <p> 분리
-          .map((stanza: string) => (
-            <p>{stanza}</p>
-        ))}
-      </div>  
-    }
+  <a href={targetUrl}>
+    <ExcerptText text={item.excerpt} />
   </a>
 </article>
 

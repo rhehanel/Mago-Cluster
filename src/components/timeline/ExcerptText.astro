@@ -1,0 +1,22 @@
+---
+interface Props {
+  text?: string | null;
+}
+
+const { text } = Astro.props;
+
+const stanzas = text
+  ? text
+      .replace(/\\(\r?\n)/g, '$1')
+      .replace(/\\$/, '')
+      .split(/\n{2,}/)
+  : [];
+---
+
+{stanzas.length > 0 && (
+  <div class="excerpt">
+    {stanzas.map((stanza) => (
+      <p>{stanza}</p>
+    ))}
+  </div>
+)}

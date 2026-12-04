@@ -2,5 +2,7 @@ title: Mago Cluster
 description: Cluster of Revolution
 favicon: ../../src/assets/favicon/favicon.jpeg
 navigation:
+  - label: Home
+    href: /
   - label: Index
     href: /index

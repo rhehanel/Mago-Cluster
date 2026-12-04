@@ -7,6 +7,7 @@ import { posts } from './src/keystatic/collections/posts';
 import { scraps } from './src/keystatic/collections/scraps.tsx';
 import { works } from './src/keystatic/collections/works';
 import { tags } from './src/keystatic/collections/tags';
+import { mediaTypes } from './src/keystatic/collections/mediaTypes';
 
 // 2. 분리된 Singletons 불러오기
 import { home } from './src/keystatic/singletons/home';
@@ -20,7 +21,7 @@ export default config({
     navigation: {
       'The living': ['archives', 'scraps' ],
       'The dead': ['posts', 'works'],
-      'Sort': ['people', 'tags'],
+      'Sort': ['people', 'tags', 'mediaTypes'],
       'Settings': ['home', 'settings'],
     }
   },
@@ -31,6 +32,7 @@ export default config({
     posts,
     scraps,
     tags,
+    mediaTypes,
   },
   singletons: {
     home,

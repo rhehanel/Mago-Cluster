@@ -1,0 +1,166 @@
+---
+import { render } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import OrderedContent from './OrderedContent.astro';
+import Title from './glob/Title.astro';
+import TimeDisplay from './glob/TimeDisplay.astro';
+import ArchiveScatter, { type ScatterItemData } from './ArchiveScatter.astro';
+
+interface Props {
+  entry: any;
+  collection?: string;
+  hideTitleSection?: boolean;
+  centerLayout?: boolean;
+  isTextArchive?: boolean;
+  scatterItems?: ScatterItemData[];
+}
+
+const {
+  entry,
+  collection,
+  hideTitleSection = false,
+  centerLayout = false,
+  isTextArchive = false,
+  scatterItems = [],
+} = Astro.props;
+
+const { Content } = await render(entry);
+const hasBodyContent = Boolean(entry.body && entry.body.trim().length > 0);
+
+const markdocSizeField = entry.data.markdocSize;
+const isCustom = markdocSizeField?.discriminant === true;
+const markdocSize = isCustom ? markdocSizeField.value ?? {} : {};
+
+const markdocSpan = markdocSize.gridSpan || '12';
+const markdocHeight = markdocSize.height || 'max-content';
+const markdocMargin = markdocSize.margin === true ? '0 auto' : 'unset';
+const contentDivision = entry.data.contentDivision;
+
+const textToCheck = `${entry.data.title} ${entry.body || ''}`;
+const pageLang = /[가-힣]/.test(textToCheck) ? 'ko' : 'en';
+const hasScatter = scatterItems.length > 0;
+---
+
+<Layout title={entry.data.title} lang={pageLang}>
+  {centerLayout ? (
+    <div
+      class={`archive-constellation ${hasScatter ? 'has-scatter' : ''} ${isTextArchive ? 'is-text-archive' : ''}`}
+    >
+      <div class="archive-center-stage">
+        <section class="title-section" style={hideTitleSection ? 'display: none' : undefined}>
+          <Title title={entry.data.title} secondTitle={entry.data.secondTitle} />
+          {entry.data.displayTime && (
+            <div class="time-data flex">
+              <span>☀︎</span>
+              <TimeDisplay timeData={entry.data.displayTime} />
+            </div>
+          )}
+        </section>
+
+        <OrderedContent
+          blocks={entry.data.blocks ?? []}
+          Content={Content}
+          hasBodyContent={hasBodyContent}
+          collection={collection}
+          markdocSpan={markdocSpan}
+          markdocHeight={markdocHeight}
+          markdocMargin={markdocMargin}
+          contentDivision={contentDivision}
+        />
+      </div>
+
+      {hasScatter && <ArchiveScatter items={scatterItems} />}
+    </div>
+  ) : (
+    <>
+      <section class="title-section" style={hideTitleSection ? 'display: none' : undefined}>
+        <Title title={entry.data.title} secondTitle={entry.data.secondTitle} />
+        {entry.data.displayTime && (
+          <div class="time-data flex">
+            <span>☀︎</span>
+            <TimeDisplay timeData={entry.data.displayTime} />
+          </div>
+        )}
+      </section>
+
+      <OrderedContent
+        blocks={entry.data.blocks ?? []}
+        Content={Content}
+        hasBodyContent={hasBodyContent}
+        collection={collection}
+        markdocSpan={markdocSpan}
+        markdocHeight={markdocHeight}
+        markdocMargin={markdocMargin}
+        contentDivision={contentDivision}
+      />
+    </>
+  )}
+</Layout>
+
+<style>
+  .archive-constellation {
+    position: relative;
+    width: 100%;
+    flex-shrink: 0;
+    min-height: calc(100vh - 2.8rem);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* 짧은 콘텐츠는 화면 정중앙, 길면 margin-top/bottom이 0으로 접혀 #Content 패딩(0.4rem)에 맞춰짐 */
+  .archive-center-stage {
+    position: relative;
+    z-index: 10;
+    width: min(72vw, 960px);
+    max-width: 100%;
+    margin: auto;
+  }
+
+  .archive-constellation.has-scatter .archive-center-stage {
+    width: min(50vw, 680px);
+    margin: auto;
+  }
+
+  /* 스크롤이 발생하는 긴 아카이브(글/이미지): flex 중앙정렬을 해제하고 일반 블록 흐름으로 top: 0 배치 */
+  .archive-constellation.is-long-content {
+    display: block;
+    min-height: auto;
+  }
+
+  .archive-constellation.is-long-content .archive-center-stage {
+    margin: 0 auto;
+  }
+
+  .archive-center-stage :global(.title-section) {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 0.4rem;
+  }
+
+  /* 15인치 맥북(1440~1560px)보다 큰 화면에서는 메인 컨텐츠도 화면 비율에 맞춰 확대 */
+  @media (min-width: 1561px) {
+    .archive-center-stage {
+      width: 63.49vw;
+    }
+
+    .archive-constellation.has-scatter .archive-center-stage {
+      width: 52vw;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .archive-constellation {
+      display: block;
+      min-height: auto;
+    }
+
+    .archive-center-stage,
+    .archive-constellation.has-scatter .archive-center-stage,
+    .archive-constellation.is-long-content .archive-center-stage {
+      width: 100%;
+      margin: 0 auto;
+    }
+  }
+</style>

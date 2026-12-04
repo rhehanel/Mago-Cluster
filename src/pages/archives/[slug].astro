@@ -1,71 +1,100 @@
 ---
-import { getCollection, render } from 'astro:content';
-import Layout from '../../layouts/Layout.astro';
-import OrderedContent from '../../components/OrderedContent.astro';
-
-import Title from '../../components/glob/Title.astro';
-import TimeDisplay from '../../components/glob/TimeDisplay.astro';
-import PeopleList from '../../components/glob/People.astro';
+import { getCollection } from 'astro:content';
+import EntryPage from '../../components/EntryPage.astro';
+import type { ScatterItemData } from '../../components/ArchiveScatter.astro';
+import { getAllArchiveEntries } from '../../utils/content';
+import { resolvePreview } from '../../utils/preview';
+import { extractReferenceValue, toEntrySlug, toTaxonomySlug } from '../../utils/slug';
 
 export const prerender = true;
 
 export async function getStaticPaths() {
-  const allPosts = await getCollection('archives');
-
-  return allPosts.map((post) => {
-    const cleanSlug = post.id
-      .replace(/\/index$/, '')
-      .replace(/\.(mdoc|md|mdx)$/, '')
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, '-');
-
-    return {
-      params: { slug: cleanSlug },
-      props: { post },
-    };
-  });
+  const entries = await getCollection('archives');
+  return entries.map((post) => ({
+    params: { slug: toEntrySlug(post.id) },
+    props: { post },
+  }));
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
-const hasBodyContent = Boolean(post.body && post.body.trim().length > 0);
+const currentSlug = toEntrySlug(post.id);
 
-// 💡 변경된 그리드형 markdocSize 스키마 데이터 추출
-const markdocSizeField = post.data.markdocSize;
-const isCustom = markdocSizeField?.discriminant === true;
-const markdocSize = isCustom ? markdocSizeField.value ?? {} : {};
+const hasTextBody = Boolean(post.body && post.body.trim().length > 0);
+const blocks = post.data.blocks ?? [];
+const hasTextBlock = blocks.some(
+  (block: any) => block?.discriminant === 'textBlock' || block?.discriminant === 'text',
+);
+const hasVideoBlock = blocks.some((block: any) => block?.discriminant === 'video');
+const isTextArchive =
+  hasTextBody || hasTextBlock || post.data.previewMode === 'text';
+const hideTitleSection = !(
+  isTextArchive ||
+  hasVideoBlock ||
+  post.data.previewMode === 'video'
+);
 
-// width 대신 gridSpan (12분할 그리드 폭, 기본값 '12') 사용
-const markdocSpan = markdocSize.gridSpan || '12';
-const markdocHeight = markdocSize.height || 'max-content';
-const markdocMargin = markdocSize.margin === true ? '0 auto' : 'unset';
+const currentTagSlugs = new Set(
+  (post.data.tags || [])
+    .map((tag: unknown) => toTaxonomySlug(extractReferenceValue(tag)))
+    .filter(Boolean),
+);
 
-const textToCheck = `${post.data.title} ${post.body || ''}`;
-const hasKorean = /[가-힣]/.test(textToCheck);
-const pageLang = hasKorean ? 'ko' : 'en';
+const MAX_SCATTER_ITEMS = 20;
+
+let scatterItems: ScatterItemData[] = [];
+
+if (currentTagSlugs.size > 0) {
+  const allEntries = await getAllArchiveEntries();
+  scatterItems = allEntries
+    .map((entry) => {
+      const slug = toEntrySlug(entry.id);
+      if (entry.collectionType === 'archives' && slug === currentSlug) {
+        return null;
+      }
+
+      const entryTagSet = new Set(
+        (entry.data.tags || [])
+          .map((tag: unknown) => toTaxonomySlug(extractReferenceValue(tag)))
+          .filter(Boolean),
+      );
+
+      let sharedTagCount = 0;
+      for (const tagSlug of entryTagSet) {
+        if (currentTagSlugs.has(tagSlug)) sharedTagCount++;
+      }
+      if (sharedTagCount === 0) return null;
+
+      const parsedDate = entry.data.publishDate ? new Date(entry.data.publishDate).getTime() : 0;
+      return {
+        title: entry.data.title,
+        slug,
+        collectionType: entry.collectionType,
+        targetUrl: `/${entry.collectionType}/${slug}`,
+        preview: resolvePreview(entry.data, entry.body),
+        sharedTagCount,
+        sortTime: Number.isNaN(parsedDate) ? 0 : parsedDate,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .sort((a, b) => {
+      if (b.sharedTagCount !== a.sharedTagCount) {
+        return b.sharedTagCount - a.sharedTagCount;
+      }
+      if (b.sortTime !== a.sortTime) {
+        return b.sortTime - a.sortTime;
+      }
+      return a.slug.localeCompare(b.slug);
+    })
+    .slice(0, MAX_SCATTER_ITEMS)
+    .map(({ sortTime, ...item }) => item);
+}
 ---
 
-<Layout title={post.data.title} lang={pageLang}>
-  <section class="title-section" style="display: none">
-    <Title title={post.data.title} secondTitle={post.data.secondTitle} />
-    <!-- <PeopleList people={post.data.people} /> -->
-    {post.data.displayTime && (
-      <div class="time-data flex">
-        <span>☀︎</span>
-        <TimeDisplay timeData={post.data.displayTime} />
-      </div>
-    )}
-  </section>
-
-  {/* 💡 markdocWidth 대신 markdocSpan 전달 */}
-  <OrderedContent
-    blocks={post.data.blocks ?? []}
-    Content={Content}
-    hasBodyContent={hasBodyContent}
-    collection="archives"
-    markdocSpan={markdocSpan}
-    markdocHeight={markdocHeight}
-    markdocMargin={markdocMargin}
-  />
-</Layout>
+<EntryPage
+  entry={post}
+  collection="archives"
+  hideTitleSection={hideTitleSection}
+  centerLayout
+  isTextArchive={isTextArchive}
+  scatterItems={scatterItems}
+/>

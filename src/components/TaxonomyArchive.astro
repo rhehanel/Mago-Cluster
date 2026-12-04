@@ -1,0 +1,61 @@
+---
+import { render } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import { getAllArchiveEntries, matchesTaxonomyItems } from '../utils/content';
+import { toEntrySlug } from '../utils/slug';
+
+interface Props {
+  taxonomyEntry: any;
+  baseName: string;
+  field: 'tags' | 'mediaTypes';
+  label: string;
+  heading: string;
+  descriptionClass?: string;
+}
+
+const {
+  taxonomyEntry,
+  baseName,
+  field,
+  label,
+  heading,
+  descriptionClass = 'taxonomy-description',
+} = Astro.props;
+
+const { Content } = await render(taxonomyEntry);
+const allEntries = await getAllArchiveEntries();
+const relatedEntries = allEntries.filter((entry) =>
+  matchesTaxonomyItems(entry.data[field], baseName, taxonomyEntry.data.name),
+);
+---
+
+<Layout title={`${label}: ${taxonomyEntry.data.name}`}>
+  <article>
+    <h1>{label}: {taxonomyEntry.data.name}</h1>
+    {taxonomyEntry.data.description && (
+      <p class={descriptionClass}>{taxonomyEntry.data.description}</p>
+    )}
+
+    <div class="content">
+      <Content />
+    </div>
+
+    {relatedEntries.length > 0 && (
+      <section style="margin-top: 3rem; border-top: 1px solid #ccc; padding-top: 1rem;">
+        <h2>{heading}</h2>
+        <ul>
+          {relatedEntries.map((entry) => {
+            const entrySlug = toEntrySlug(entry.id);
+            return (
+              <li>
+                <a href={`/${entry.collectionType}/${entrySlug}`}>
+                  [{entry.collectionType}] {entry.data.title}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    )}
+  </article>
+</Layout>

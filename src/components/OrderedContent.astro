@@ -100,34 +100,11 @@ const markdocInnerStyle = {
 </div>
 
 <style is:global>
-  /* 12분할 CSS Grid 설정 */
-  .ordered-content {
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    gap: 0.4rem;
-    align-items: start;
-    width: 100%;
-  }
-
   /* CSS Grid 내 자식 요소 축소/넘침 방지 */
   .grid-block {
     min-width: 0;
     width: 100%;
   }
-
-  /* 그리드 스팬 클래스 정의 */
-  .col-span-12 { grid-column: span 12; }
-  .col-span-11  { grid-column: span 11; }
-  .col-span-10  { grid-column: span 10; }
-  .col-span-9  { grid-column: span 9; }
-  .col-span-8  { grid-column: span 8; }
-  .col-span-7  { grid-column: span 7; } /* 1/2 */
-  .col-span-6  { grid-column: span 6; } /* 1/2 */
-  .col-span-5  { grid-column: span 5; } /* 1/2 */
-  .col-span-4  { grid-column: span 4; } /* 1/3 */
-  .col-span-3  { grid-column: span 3; } /* 1/4 */
-  .col-span-2  { grid-column: span 2; } /* 1/6 (작은 아이콘/배너용) */
-  .col-span-1  { grid-column: span 1; }
 
   /* 모바일 화면 대응 (768px 이하에서는 한 줄 전체 차지) */
   @media (max-width: 768px) {
@@ -143,20 +120,6 @@ const markdocInnerStyle = {
   #Content > article {
     min-width: 10%;
     border: 1px solid #7b0513;
-  }
-
-  .markdoc-content {
-    background-color: rgb(212 121 121 / 1);
-    background:
-      linear-gradient(rgb(212 121 121 / 1), rgb(212 121 121 / 1)) center / calc(100% - 20px) calc(100% - 20px) no-repeat,
-      radial-gradient(circle at bottom left, rgb(212 121 121 / 1), rgb(212 121 121 / 0) 60%) top right / 10px 10px no-repeat,
-      radial-gradient(circle at bottom right, rgb(212 121 121 / 1), rgb(212 121 121 / 0) 60%) top left / 10px 10px no-repeat,
-      radial-gradient(circle at top right, rgb(212 121 121 / 1), rgb(212 121 121 / 0) 60%) bottom left / 10px 10px no-repeat,
-      radial-gradient(circle at top left, rgb(212 121 121 / 1), rgb(212 121 121 / 0) 60%) bottom right / 10px 10px no-repeat,
-      linear-gradient(to left, rgb(212 121 121 / 0), rgb(212 121 121 / 1)) right center / 10px calc(100% - 20px) no-repeat,
-      linear-gradient(to right, rgb(212 121 121 / 0), rgb(212 121 121 / 1)) left center / 10px calc(100% - 20px) no-repeat,
-      linear-gradient(to bottom, rgb(212 121 121 / 0), rgb(212 121 121 / 1)) top center / calc(100% - 20px) 10px no-repeat,
-      linear-gradient(to top, rgb(212 121 121 / 0), rgb(212 121 121 / 1)) bottom center / calc(100% - 20px) 10px no-repeat;
   }
 
   .markdoc-default-top {
@@ -193,25 +156,5 @@ const markdocInnerStyle = {
   .markdoc-content .overflow-box::-webkit-scrollbar-thumb {
     border-radius: 5px;
     background-color: #7b0513;
-  }
-  
-  @media (max-width: 768px) {
-    .markdoc-content {
-      background-color: rgb(212 121 121 / 1);
-      background:
-        linear-gradient(rgb(212 121 121 / 1), rgb(212 121 121 / 1)) center / calc(100% - 16px) calc(100% - 16px) no-repeat,
-        radial-gradient(circle at bottom left, rgb(212 121 121 / 1), rgb(212 121 121 / 0) 60%) top right / 8px 8px no-repeat,
-        radial-gradient(circle at bottom right, rgb(212 121 121 / 1), rgb(212 121 121 / 0) 60%) top left / 8px 8px no-repeat,
-        radial-gradient(circle at top right, rgb(212 121 121 / 1), rgb(212 121 121 / 0) 60%) bottom left / 8px 8px no-repeat,
-        radial-gradient(circle at top left, rgb(212 121 121 / 1), rgb(212 121 121 / 0) 60%) bottom right / 8px 8px no-repeat,
-        linear-gradient(to left, rgb(212 121 121 / 0), rgb(212 121 121 / 1)) right center / 8px calc(100% - 16px) no-repeat,
-        linear-gradient(to right, rgb(212 121 121 / 0), rgb(212 121 121 / 1)) left center / 8px calc(100% - 16px) no-repeat,
-        linear-gradient(to bottom, rgb(212 121 121 / 0), rgb(212 121 121 / 1)) top center / calc(100% - 16px) 8px no-repeat,
-        linear-gradient(to top, rgb(212 121 121 / 0), rgb(212 121 121 / 1)) bottom center / calc(100% - 16px) 8px no-repeat;
-    }
-
-    .overflow-box {
-      column-count: 1 !important;
-    }
   }
 </style>

@@ -17,6 +17,19 @@
       "type": "array",
       "items": {}
     },
+    "mediaTypes": {
+      "type": "array",
+      "items": {}
+    },
+    "previewMode": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "video",
+        "image",
+        "text"
+      ]
+    },
     "people": {},
     "markdocSize": {},
     "contentDivision": {

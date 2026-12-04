@@ -52,9 +52,7 @@ if (realLink) {
   }
 }
 
-// 💡 3. 스타일 및 폭 설정
-const rawSize = props.size ?? props.image?.size ?? props.gridSpan ?? 30;
-const imageWidth = typeof rawSize === 'number' ? `${rawSize}%` : rawSize;
+// 💡 3. 테두리 스타일 설정 (너비는 부모 .grid-block.col-span-* 그리드에 맞춤)
 const isBorder = (props.border ?? props.image?.border) ? 'none !important' : '1px solid #7b0513';
 
 const customImgStyle = {
@@ -65,12 +63,14 @@ const customImgStyle = {
 };
 ---
 
-<article class="image-with-link" style={{ width: imageWidth }}>
+<article class="image-with-link">
   {finalLinkUrl ? (
     <a href={finalLinkUrl} target="_blank" rel="noopener noreferrer">
       <GlobalImage src={realImage} alt={realAlt} imgStyle={customImgStyle}/>
     </a>
   ) : (
-    <GlobalImage src={realImage} alt={realAlt} imgStyle={customImgStyle} />
+    <button type="button" class="image-lightbox-trigger" data-lightbox-trigger aria-label={realAlt ? `${realAlt} 크게 보기` : '이미지 크게 보기'}>
+      <GlobalImage src={realImage} alt={realAlt} imgStyle={customImgStyle} />
+    </button>
   )}
 </article>

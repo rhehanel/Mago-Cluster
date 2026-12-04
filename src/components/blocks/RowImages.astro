@@ -1,5 +1,6 @@
 ---
 import GlobalImage from '../GlobalImage.astro';
+import { extractNestedString, normalizeExternalOrRelativeLink } from '../../utils/url';
 
 interface Props {
   rowImages?: any;
@@ -8,91 +9,81 @@ interface Props {
 const props = Astro.props;
 const data = props.rowImages?.rowImages ? props.rowImages.rowImages : (props.rowImages ?? props);
 
-function extractString(input: any): string {
-  if (!input) return '';
-  if (typeof input === 'string') return input;
-  if (typeof input === 'function' || typeof input !== 'object') return '';
-  if (typeof input.link === 'string') return input.link;
-  if (typeof input.url === 'string') return input.url;
-  if (typeof input.value === 'string') return input.value;
-
-  for (const key of Object.keys(input)) {
-    const found = extractString(input[key]);
-    if (found && typeof found === 'string' && !found.includes('native code')) return found;
-  }
-  return '';
-}
-
 const containerWidth = data?.containerWidth || '100%';
 const wrapMode = data?.wrapMode || 'wrap'; // 'wrap' | 'fit' | 'scroll'
 const alignItems = data?.alignItems || 'stretch'; // 'stretch' | 'flex-start' | 'center' | 'flex-end' | 'baseline'
 
-// 💡 Stretch 옵션 여부 확인
 const isStretch = alignItems === 'stretch';
 
 const rawImages = data?.images?.value || data?.images || [];
 const images = Array.isArray(rawImages) ? rawImages : [];
+
+function resolveGridSpan(item: any): string {
+  if (item?.gridSpan) return String(item.gridSpan);
+  // 구형 퍼센트 값(예: '50%')이 남아 있는 경우 12분할 스팬으로 호환 변환
+  if (typeof item?.width === 'string' && item.width.trim().endsWith('%')) {
+    const pct = parseFloat(item.width);
+    if (Number.isFinite(pct) && pct > 0) {
+      return String(Math.max(1, Math.min(12, Math.round((pct / 100) * 12))));
+    }
+  }
+  return '12';
+}
 ---
 
-<div 
+<div
   class={`row-images-container mode-${wrapMode}`}
   style={{
     width: containerWidth,
-    flexWrap: wrapMode === 'wrap' ? 'wrap' : 'nowrap',
-    overflowX: wrapMode === 'scroll' ? 'scroll' : 'visible',
     alignItems: alignItems,
-  }}>
+  }}
+>
   {images.map((currItem: any) => {
     const altText = currItem.alt || '';
     const showCaption = currItem.caption === true;
-    const rawLink = extractString(currItem.link);
-    const linkUrl = (rawLink.startsWith('http://') || rawLink.startsWith('https://') || rawLink.startsWith('/')) ? rawLink : '';
+    const rawLink = extractNestedString(currItem.link);
+    const linkUrl = normalizeExternalOrRelativeLink(rawLink);
+
+    const span = resolveGridSpan(currItem);
+    const spanPct = `${(Number(span) / 12) * 100}%`;
 
     // Stretch이면서 스크롤 모드일 때만 높이를 강제 고정 (280px), 그 외엔 사용자가 지정한 높이 또는 auto
-    const baseContainerHeight = currItem.height 
-      ? currItem.height 
+    const baseContainerHeight = currItem.height
+      ? currItem.height
       : (wrapMode === 'scroll' && isStretch ? '280px' : 'auto');
-      
-    const imgWidthAttr = currItem.width ? currItem.width : '';
 
-    let wrapperFlex = '';
-    let wrapperWidth = '';
+    const itemStyle: Record<string, string> = {
+      height: isStretch ? baseContainerHeight : (currItem.height || 'auto'),
+    };
 
-    if (wrapMode === 'wrap') {
-      wrapperFlex = imgWidthAttr ? `0 0 ${imgWidthAttr}` : 'auto';
-      wrapperWidth = imgWidthAttr || 'auto';
-    } else if (wrapMode === 'fit') {
-      wrapperFlex = '1 1 0px';
-      wrapperWidth = 'auto';
-    } else {
-      wrapperFlex = '0 0 auto';
-      wrapperWidth = imgWidthAttr ? imgWidthAttr : 'auto';
+    if (wrapMode === 'fit') {
+      itemStyle.flex = '1 1 0px';
+      itemStyle.minWidth = '0';
+    } else if (wrapMode === 'scroll') {
+      itemStyle.flex = `0 0 ${spanPct}`;
+      itemStyle.width = spanPct;
     }
 
-    // 💡 stretch일 때만 cover + 100% 높이 / 그 외에는 contain + 비율 보존
     const imgStyle = {
-      width: imgWidthAttr,
+      width: '100%',
       height: isStretch ? '100%' : (currItem.height || 'auto'),
       display: 'block',
       objectFit: isStretch ? 'cover' : 'contain',
     };
 
+    const itemClass = wrapMode === 'wrap' ? `image-item col-span-${span}` : 'image-item';
+
     return (
-      <div 
-        class="image-item" 
-        style={{
-          flex: wrapperFlex,
-          width: wrapperWidth,
-          height: isStretch ? baseContainerHeight : (currItem.height || 'auto'),
-          minWidth: wrapMode === 'fit' ? '0' : 'auto'
-        }}>
+      <div class={itemClass} style={itemStyle}>
         <div class={`image-wrapper ${isStretch ? 'is-stretch' : 'is-natural'}`}>
           {linkUrl ? (
             <a href={linkUrl} target="_blank" rel="noopener noreferrer" class="image-link">
               <GlobalImage src={currItem.image} alt={altText} imgStyle={imgStyle} />
             </a>
           ) : (
-            <GlobalImage src={currItem.image} alt={altText} imgStyle={imgStyle} />
+            <button type="button" class="image-link image-lightbox-trigger" data-lightbox-trigger aria-label={altText ? `${altText} 크게 보기` : '이미지 크게 보기'}>
+              <GlobalImage src={currItem.image} alt={altText} imgStyle={imgStyle} />
+            </button>
           )}
         </div>
         {showCaption && altText && (
@@ -105,13 +96,27 @@ const images = Array.isArray(rawImages) ? rawImages : [];
 
 <style>
   .row-images-container {
-    display: flex;
-    flex-direction: row;
     gap: 0.4rem;
     max-width: 100%;
   }
 
+  .row-images-container.mode-wrap {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .row-images-container.mode-fit {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+
   .row-images-container.mode-scroll {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: scroll;
     border: 1px solid #7b0513;
     padding: 0.6rem 0.6rem 0.9rem 0.6rem;
     background: #d47979aa;
@@ -138,6 +143,7 @@ const images = Array.isArray(rawImages) ? rawImages : [];
     flex-direction: column;
     gap: 0.3rem;
     box-sizing: border-box;
+    min-width: 0;
   }
 
   /* Stretch 모드일 때만 이미지 박스가 남은 세로 공간을 가득 채움 */
@@ -175,5 +181,11 @@ const images = Array.isArray(rawImages) ? rawImages : [];
     overflow: hidden;
     text-overflow: ellipsis;
     flex-shrink: 0;
+  }
+
+  @media (max-width: 768px) {
+    .row-images-container.mode-wrap .image-item {
+      grid-column: span 12 !important;
+    }
   }
 </style>

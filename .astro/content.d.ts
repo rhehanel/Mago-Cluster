@@ -141,6 +141,14 @@ declare module 'astro:content' {
   rendered?: RenderedContent;
   filePath?: string;
 }>;
+"mediaTypes": Record<string, {
+  id: string;
+  body?: string;
+  collection: "mediaTypes";
+  data: InferEntrySchema<"mediaTypes">;
+  rendered?: RenderedContent;
+  filePath?: string;
+}>;
 "people": Record<string, {
   id: string;
   body?: string;

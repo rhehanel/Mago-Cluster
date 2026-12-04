@@ -22,8 +22,17 @@ const siteDesc = settings?.description || 'Mago Cluster';
 const { title, lang = 'ko' } = Astro.props;
 const pageTitle = title ? `${title} | ${siteTitle}` : siteTitle;
 
-const navigation = settings?.navigation;
-const isNavigation = navigation?.length ? true : false;
+const navigation = settings?.navigation ?? [];
+const isNavigation = navigation.length > 0;
+const navItems = navigation;
+const navCount = navItems.length;
+const NAV_STEP_DEG = 22;
+const getNavBaseAngle = (idx: number) => {
+	if (navCount <= 1) return -45;
+	if (navCount === 2) return idx === 0 ? -28 : -62;
+	if (navCount === 3) return -16 - idx * 29;
+	return -12 - idx * NAV_STEP_DEG;
+};
 ---
 
 <!DOCTYPE html>
@@ -37,15 +46,412 @@ const isNavigation = navigation?.length ? true : false;
 		<title>{ pageTitle }</title>
 	</head>
 	<body>
-		<!-- { isNavigation ? (
-			<div class="navigation">
-				<ul>
-					{ navigation?.map( item => (<li><a href={item.href}>{item.label}</a></li>) ) }
-				</ul>
-			</div>
-		) : null } -->
+		{ isNavigation ? (
+			<nav class="navigation" id="site-navigation" aria-label="Site navigation">
+				<div class="nav-pie">
+					<ul class="nav-wheel">
+						{ navItems.map((item, idx) => {
+							const baseAngle = getNavBaseAngle(idx);
+							return (
+								<li
+									data-base-angle={baseAngle}
+									style={`--nav-base-angle: ${baseAngle}deg; --nav-current-rot: ${90 + baseAngle}deg;`}
+								>
+									<a href={item.href}>{item.label}</a><span>⇠&nbsp;</span>
+								</li>
+							);
+						}) }
+					</ul>
+				</div>
+				<button
+					type="button"
+					class="nav-trigger"
+					id="nav-trigger-btn"
+					aria-expanded="false"
+					aria-label="Navigation menu"
+				>
+					꩜
+				</button>
+			</nav>
+		) : null }
 		<main id="Content">
 			<slot />
 		</main>
+
+		<slot name="overlay" />
+
+		<div id="image-lightbox-modal" class="image-lightbox-modal" aria-hidden="true" role="dialog" aria-modal="true">
+			<img id="image-lightbox-img" src="" alt="" />
+		</div>
 	</body>
 </html>
+
+<script>
+	function initImageLightbox() {
+		const modal = document.getElementById('image-lightbox-modal') as HTMLElement | null;
+		const modalImg = document.getElementById('image-lightbox-img') as HTMLImageElement | null;
+		if (!modal || !modalImg) return;
+
+		function getBestImageSrc(img: HTMLImageElement): string {
+			const srcset = img.getAttribute('srcset');
+			if (srcset) {
+				let bestUrl = '';
+				let bestWidth = -1;
+				for (const part of srcset.split(',')) {
+					const tokens = part.trim().split(/\s+/);
+					const url = tokens[0];
+					const descriptor = tokens[1] || '';
+					const widthMatch = descriptor.match(/^(\d+)w$/);
+					const width = widthMatch ? Number(widthMatch[1]) : 0;
+					if (url && width >= bestWidth) {
+						bestWidth = width;
+						bestUrl = url;
+					}
+				}
+				if (bestUrl) return bestUrl;
+			}
+			return img.currentSrc || img.getAttribute('src') || img.src || '';
+		}
+
+		function fitLightboxImage() {
+			if (!modal || !modalImg || !modal.classList.contains('is-open')) return;
+			const natW = modalImg.naturalWidth;
+			const natH = modalImg.naturalHeight;
+			const boxW = modal.clientWidth;
+			const boxH = modal.clientHeight;
+			if (!natW || !natH || !boxW || !boxH) return;
+
+			if (natW / natH > boxW / boxH) {
+				modalImg.style.width = '100%';
+				modalImg.style.height = 'auto';
+			} else {
+				modalImg.style.width = 'auto';
+				modalImg.style.height = '100%';
+			}
+		}
+
+		function openLightbox(img: HTMLImageElement) {
+			if (!modal || !modalImg) return;
+			const src = getBestImageSrc(img);
+			if (!src) return;
+			modalImg.style.width = 'auto';
+			modalImg.style.height = 'auto';
+			modalImg.src = src;
+			modalImg.alt = img.alt || '';
+			modal.classList.add('is-open');
+			modal.setAttribute('aria-hidden', 'false');
+			if (modalImg.complete) fitLightboxImage();
+		}
+
+		function closeLightbox() {
+			if (!modal || !modalImg) return;
+			modal.classList.remove('is-open');
+			modal.setAttribute('aria-hidden', 'true');
+			modalImg.src = '';
+			modalImg.alt = '';
+			modalImg.style.width = '';
+			modalImg.style.height = '';
+		}
+
+		modalImg.addEventListener('load', fitLightboxImage);
+		window.addEventListener('resize', fitLightboxImage);
+
+		document.addEventListener('click', (event) => {
+			const target = event.target as HTMLElement | null;
+			const trigger = target?.closest('[data-lightbox-trigger]') as HTMLElement | null;
+			if (!trigger) return;
+			const img = trigger.querySelector('img') as HTMLImageElement | null;
+			if (img) openLightbox(img);
+		});
+
+		modal.addEventListener('click', closeLightbox);
+
+		document.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' && modal.classList.contains('is-open')) {
+				closeLightbox();
+			}
+		});
+	}
+
+	function initNavigationPie() {
+		const nav = document.getElementById('site-navigation');
+		const trigger = document.getElementById('nav-trigger-btn') as HTMLElement | null;
+		const pie = nav?.querySelector('.nav-pie') as HTMLElement | null;
+		if (!nav || !trigger || !pie) return;
+
+		const wheelItems = Array.from(pie.querySelectorAll<HTMLElement>('li[data-base-angle]')).map((el) => ({
+			el,
+			baseAngle: Number(el.dataset.baseAngle ?? -45),
+		}));
+
+		const minAngle = wheelItems.reduce((min, item) => Math.min(min, item.baseAngle), -78);
+		const maxOffset = Math.max(0, -(minAngle + 78));
+		if (maxOffset > 0) {
+			pie.classList.add('is-rotatable');
+		}
+
+		let wheelOffset = 0;
+		let hoverVelocity = 0;
+		let rafId: number | null = null;
+		let lastFrameTime = 0;
+
+		let isDragging = false;
+		let hasDragged = false;
+		let suppressNextClick = false;
+		let activePointerId: number | null = null;
+		let dragStartX = 0;
+		let dragStartY = 0;
+		let lastDragAngle = 0;
+
+		const clampOffset = (val: number) => Math.max(0, Math.min(maxOffset, val));
+
+		const normalizeDelta = (deg: number) => {
+			let d = ((deg + 180) % 360 + 360) % 360 - 180;
+			return d;
+		};
+
+		const getPivotCenter = () => {
+			const rect = trigger.getBoundingClientRect();
+			return {
+				cx: rect.left + rect.width / 2,
+				cy: rect.top + rect.height / 2,
+			};
+		};
+
+		const getPointerAngleDeg = (clientX: number, clientY: number) => {
+			const { cx, cy } = getPivotCenter();
+			const dx = clientX - cx;
+			const dy = clientY - cy;
+			return {
+				angle: Math.atan2(dx, -dy) * (180 / Math.PI),
+				dist: Math.hypot(dx, dy),
+			};
+		};
+
+		const applyWheelOffset = () => {
+			pie.style.setProperty('--nav-wheel-offset', `${wheelOffset}deg`);
+			for (const item of wheelItems) {
+				const theta = item.baseAngle + wheelOffset;
+				item.el.style.setProperty('--nav-current-rot', `${90 + theta}deg`);
+			}
+		};
+
+		applyWheelOffset();
+
+		const stopHoverLoop = () => {
+			hoverVelocity = 0;
+			if (rafId !== null) {
+				cancelAnimationFrame(rafId);
+				rafId = null;
+			}
+			lastFrameTime = 0;
+		};
+
+		const tickHoverSpin = (now: number) => {
+			if (!lastFrameTime) lastFrameTime = now;
+			const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+			lastFrameTime = now;
+
+			if (hoverVelocity !== 0 && maxOffset > 0 && !isDragging) {
+				const next = clampOffset(wheelOffset + hoverVelocity * dt);
+				if (next !== wheelOffset) {
+					wheelOffset = next;
+					applyWheelOffset();
+				}
+				rafId = requestAnimationFrame(tickHoverSpin);
+			} else {
+				rafId = null;
+				lastFrameTime = 0;
+			}
+		};
+
+		const startHoverLoop = () => {
+			if (rafId === null && hoverVelocity !== 0) {
+				lastFrameTime = performance.now();
+				rafId = requestAnimationFrame(tickHoverSpin);
+			}
+		};
+
+		const MAX_SPIN_SPEED = 135;
+
+		pie.addEventListener('pointermove', (e) => {
+			if (maxOffset <= 0) return;
+
+			if (isDragging && e.pointerId === activePointerId) {
+				const moved = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+				if (!hasDragged && moved > 5) {
+					hasDragged = true;
+					try {
+						pie.setPointerCapture(e.pointerId);
+					} catch {}
+				}
+				if (hasDragged) {
+					const { angle } = getPointerAngleDeg(e.clientX, e.clientY);
+					const stepDelta = normalizeDelta(angle - lastDragAngle);
+					lastDragAngle = angle;
+					wheelOffset = clampOffset(wheelOffset + stepDelta);
+					applyWheelOffset();
+				}
+				return;
+			}
+
+			if (e.pointerType === 'touch') return;
+
+			const { angle, dist } = getPointerAngleDeg(e.clientX, e.clientY);
+			const coreLimit = trigger.getBoundingClientRect().width / 2 - 4;
+			if (dist <= coreLimit) {
+				hoverVelocity = 0;
+				stopHoverLoop();
+				return;
+			}
+
+			if (angle >= 0 && angle <= 30) {
+				const t = angle / 30;
+				hoverVelocity = -MAX_SPIN_SPEED * (0.2 + 0.8 * t * t);
+				startHoverLoop();
+			} else if (angle <= -100 && angle >= -130) {
+				const t = (-100 - angle) / 30;
+				hoverVelocity = MAX_SPIN_SPEED * (0.2 + 0.8 * t * t);
+				startHoverLoop();
+			} else {
+				stopHoverLoop();
+			}
+		});
+
+		pie.addEventListener('pointerleave', () => {
+			stopHoverLoop();
+		});
+
+		pie.addEventListener('pointerdown', (e) => {
+			if (maxOffset <= 0) return;
+			stopHoverLoop();
+			isDragging = true;
+			hasDragged = false;
+			activePointerId = e.pointerId;
+			dragStartX = e.clientX;
+			dragStartY = e.clientY;
+			lastDragAngle = getPointerAngleDeg(e.clientX, e.clientY).angle;
+		});
+
+		const finishDrag = (e: PointerEvent) => {
+			if (!isDragging || e.pointerId !== activePointerId) return;
+			if (hasDragged) {
+				suppressNextClick = true;
+				setTimeout(() => {
+					suppressNextClick = false;
+				}, 80);
+			}
+			isDragging = false;
+			hasDragged = false;
+			activePointerId = null;
+			try {
+				if (pie.hasPointerCapture(e.pointerId)) {
+					pie.releasePointerCapture(e.pointerId);
+				}
+			} catch {}
+		};
+
+		pie.addEventListener('pointerup', finishDrag);
+		pie.addEventListener('pointercancel', finishDrag);
+
+		pie.addEventListener(
+			'click',
+			(e) => {
+				if (suppressNextClick) {
+					e.preventDefault();
+					e.stopPropagation();
+					suppressNextClick = false;
+				}
+			},
+			true
+		);
+
+		const setOpen = (open: boolean) => {
+			nav.classList.toggle('is-open', open);
+			trigger.setAttribute('aria-expanded', String(open));
+			if (!open) {
+				stopHoverLoop();
+				if (document.activeElement instanceof HTMLElement && nav.contains(document.activeElement)) {
+					document.activeElement.blur();
+				}
+			}
+		};
+
+		trigger.addEventListener('click', (e) => {
+			e.stopPropagation();
+			setOpen(!nav.classList.contains('is-open'));
+		});
+
+		document.addEventListener('click', (e) => {
+			const target = e.target as Node | null;
+			if (!target || (!trigger.contains(target) && !pie.contains(target))) {
+				setOpen(false);
+			}
+		});
+
+		document.addEventListener('keydown', (e) => {
+			if (e.key === 'Escape') {
+				setOpen(false);
+			}
+		});
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', () => {
+			initImageLightbox();
+			initNavigationPie();
+		});
+	} else {
+		initImageLightbox();
+		initNavigationPie();
+	}
+</script>
+
+<style is:global>
+	.image-lightbox-trigger {
+		display: block;
+		width: 100%;
+		padding: 0;
+		margin: 0;
+		border: 0;
+		background: transparent;
+		font: inherit;
+		color: inherit;
+		cursor: zoom-in;
+		text-align: inherit;
+	}
+
+	.image-lightbox-modal {
+		position: fixed;
+		inset: 1.4rem;
+		z-index: 9998;
+		display: none;
+		align-items: center;
+		justify-content: center;
+		background: transparent;
+		cursor: default;
+		box-sizing: border-box;
+	}
+
+	.image-lightbox-modal.is-open {
+		display: flex;
+	}
+
+	#image-lightbox-img {
+		max-width: 100%;
+		max-height: 100%;
+		width: auto;
+		height: auto;
+		object-fit: contain;
+		display: block;
+		cursor: zoom-out;
+		border: 1px solid #7b0513;
+		box-shadow: 6px 4px 5px #7b051359;
+	}
+
+	@media (max-width: 768px) {
+		.image-lightbox-modal {
+			inset: 0.9rem;
+		}
+	}
+</style>

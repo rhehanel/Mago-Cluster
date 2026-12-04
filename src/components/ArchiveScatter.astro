@@ -1,0 +1,686 @@
+---
+import GlobalImage from './GlobalImage.astro';
+import VideoPlayer from './blocks/VideoPlayer.astro';
+import ExcerptText from './timeline/ExcerptText.astro';
+import type { ResolvedPreview } from '../utils/preview';
+
+export interface ScatterItemData {
+  title: string;
+  targetUrl: string;
+  slug: string;
+  collectionType: string;
+  preview: ResolvedPreview;
+  sharedTagCount?: number;
+}
+
+interface Props {
+  items: ScatterItemData[];
+}
+
+const { items = [] } = Astro.props;
+
+function hashString(str: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function seededUnit(seed: number, salt: number): number {
+  const x = Math.sin(seed + salt * 97.13) * 10000;
+  return x - Math.floor(x);
+}
+---
+
+{items.length > 0 && (
+  <>
+    <div class="archive-scatter-field" aria-label="Related archive constellation">
+      {items.map((item, idx) => {
+        const seed = hashString(item.slug || String(idx));
+        const r1 = seededUnit(seed, 1);
+        const r3 = seededUnit(seed, 3);
+
+        const baseWidth =
+          item.preview.mode === 'video'
+            ? Math.round(175 + r1 * 65)
+            : item.preview.mode === 'image'
+              ? Math.round(125 + r1 * 90)
+              : Math.round(165 + r1 * 75);
+
+        const zOrder = 1 + Math.floor(r3 * 3);
+
+        return (
+          <a
+            href={item.targetUrl}
+            class={`scatter-item scatter-mode-${item.preview.mode}`}
+            data-title={item.title}
+            data-seed={seed}
+            data-index={idx}
+            data-overlap={item.sharedTagCount ?? 1}
+            style={`--scatter-w: ${baseWidth}; --scatter-z: ${zOrder};`}
+          >
+            {item.preview.mode === 'video' && item.preview.video && (
+              <div class="scatter-video-wrap">
+                {item.preview.video.isDirectFile ? (
+                  <video
+                    src={item.preview.video.url}
+                    autoplay
+                    loop
+                    muted
+                    playsinline
+                  />
+                ) : item.preview.video.isEmbed ? (
+                  <iframe
+                    src={item.preview.video.url}
+                    frameborder="0"
+                    allow="autoplay; encrypted-media"
+                    allowfullscreen
+                  />
+                ) : (
+                  <VideoPlayer {...item.preview.video} />
+                )}
+              </div>
+            )}
+
+            {item.preview.mode === 'image' && item.preview.images.length > 0 && (
+              <div
+                class="scatter-image-stack"
+                data-frame-count={item.preview.images.length}
+              >
+                {item.preview.images.map((imgSrc, imgIdx) => (
+                  <div class={`scatter-frame ${imgIdx === 0 ? 'is-active' : ''}`}>
+                    <GlobalImage
+                      src={imgSrc}
+                      alt={item.title}
+                      imgStyle={{ width: '100%', height: 'auto', display: 'block' }}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {item.preview.mode === 'text' && item.preview.excerpt && (
+              <div class="scatter-text-box">
+                <ExcerptText text={item.preview.excerpt} />
+              </div>
+            )}
+
+            {item.preview.mode === 'none' && (
+              <div class="scatter-text-box scatter-title-fallback">
+                <span>{item.title}</span>
+              </div>
+            )}
+          </a>
+        );
+      })}
+    </div>
+
+    <div id="scatter-cursor-tooltip" class="scatter-cursor-tooltip" aria-hidden="true"></div>
+  </>
+)}
+
+<script>
+  function initArchiveScatter() {
+    const constellation = document.querySelector('.archive-constellation') as HTMLElement | null;
+    const centerStage = document.querySelector('.archive-center-stage') as HTMLElement | null;
+    const scatterField = document.querySelector('.archive-scatter-field') as HTMLElement | null;
+    const scatterItems = Array.from(document.querySelectorAll('.scatter-item')) as HTMLElement[];
+    const tooltip = document.getElementById('scatter-cursor-tooltip') as HTMLElement | null;
+
+    if (!constellation || !scatterField || scatterItems.length === 0) return;
+
+    function seededRandom(seed: number, salt: number): number {
+      const x = Math.sin(seed + salt * 131.7) * 10000;
+      return x - Math.floor(x);
+    }
+
+    function positionTooltip(clientX: number, clientY: number) {
+      if (!tooltip) return;
+      const offset = 14;
+      const rect = tooltip.getBoundingClientRect();
+      const maxLeft = window.innerWidth - rect.width - 10;
+      const maxTop = window.innerHeight - rect.height - 10;
+      const left = Math.max(8, Math.min(clientX + offset, maxLeft));
+      const top = Math.max(8, Math.min(clientY + offset, maxTop));
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+
+    function hideTooltip() {
+      if (!tooltip) return;
+      tooltip.classList.remove('is-visible');
+      tooltip.setAttribute('aria-hidden', 'true');
+    }
+
+    // Hover image slideshow (0.3s per frame) + cursor title tooltip
+    scatterItems.forEach((item) => {
+      const frames = Array.from(item.querySelectorAll('.scatter-frame')) as HTMLElement[];
+      let intervalId: number | null = null;
+      let currentFrame = 0;
+
+      const showFrame = (index: number) => {
+        frames.forEach((frame, i) => {
+          frame.classList.toggle('is-active', i === index);
+        });
+      };
+
+      item.addEventListener('mouseenter', (event) => {
+        const title = item.getAttribute('data-title') || '';
+        if (tooltip && title) {
+          tooltip.textContent = title;
+          tooltip.classList.add('is-visible');
+          tooltip.setAttribute('aria-hidden', 'false');
+          positionTooltip((event as MouseEvent).clientX, (event as MouseEvent).clientY);
+        }
+
+        if (frames.length > 1) {
+          if (intervalId !== null) window.clearInterval(intervalId);
+          intervalId = window.setInterval(() => {
+            currentFrame = (currentFrame + 1) % frames.length;
+            showFrame(currentFrame);
+          }, 100);
+        }
+      });
+
+      item.addEventListener('mousemove', (event) => {
+        positionTooltip((event as MouseEvent).clientX, (event as MouseEvent).clientY);
+      });
+
+      item.addEventListener('mouseleave', () => {
+        hideTooltip();
+        if (intervalId !== null) {
+          window.clearInterval(intervalId);
+          intervalId = null;
+        }
+        if (frames.length > 1) {
+          currentFrame = 0;
+          showFrame(0);
+        }
+      });
+    });
+
+    const scrollContainer = document.getElementById('Content');
+    scrollContainer?.addEventListener('scroll', hideTooltip, { passive: true });
+
+    // Organic scatter placement around the central archive item
+    function layoutScatter() {
+      if (!constellation || !centerStage) return;
+
+      if (window.innerWidth <= 768) {
+        constellation.classList.remove('is-long-content');
+        constellation.style.minHeight = '';
+        scatterItems.forEach((item) => {
+          item.style.left = '';
+          item.style.top = '';
+          item.classList.add('is-positioned');
+        });
+        return;
+      }
+
+      const innerViewportH = scrollContainer
+        ? Math.max(300, scrollContainer.clientHeight - 16)
+        : Math.max(300, window.innerHeight - 56);
+
+      // 메인 콘텐츠 자체 높이가 뷰포트를 넘으면 스크롤 페이지로 처리 (상하단 여백 제거 + 좌우 날개에만 산발 배치)
+      const stageHeight = centerStage.offsetHeight;
+      const isLongContent = stageHeight > innerViewportH - 8;
+      constellation.classList.toggle('is-long-content', isLongContent);
+
+      const fieldWidth = constellation.clientWidth;
+      const cRect = constellation.getBoundingClientRect();
+      const sRect = centerStage.getBoundingClientRect();
+
+      const centerBox = {
+        left: sRect.left - cRect.left - 20,
+        top: sRect.top - cRect.top - 20,
+        right: sRect.right - cRect.left + 20,
+        bottom: sRect.bottom - cRect.top + 20,
+      };
+      const centerX = (centerBox.left + centerBox.right) / 2;
+      const centerY = (centerBox.top + centerBox.bottom) / 2;
+      const centerHalfW = (centerBox.right - centerBox.left) / 2;
+      const centerHalfH = (centerBox.bottom - centerBox.top) / 2;
+
+      const margin = 8;
+      const gap = 14;
+
+      interface Box {
+        el: HTMLElement;
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+        overlap: number;
+        side?: 'left' | 'right';
+      }
+
+      const overlaps = scatterItems.map(
+        (el) => Number(el.getAttribute('data-overlap')) || 1,
+      );
+      const maxOverlap = Math.max(...overlaps);
+
+      if (isLongContent) {
+        // 스크롤이 있는 페이지: 상단/하단 미사용, 좌측·우측 날개에 시드 기반 유기적 산발 배치
+        const stageTop = Math.max(0, sRect.top - cRect.top);
+        const stageBottom = Math.max(stageTop + 120, sRect.bottom - cRect.top);
+        const totalSpanY = stageBottom - stageTop;
+
+        const leftBoxes: Box[] = [];
+        const rightBoxes: Box[] = [];
+
+        const boxes: Box[] = scatterItems.map((el, i) => {
+          const w = el.offsetWidth || 180;
+          const h = el.offsetHeight || 140;
+          const seed = Number(el.getAttribute('data-seed')) || i + 1;
+          const overlap = overlaps[i];
+          const overlapGapSteps = Math.max(0, maxOverlap - overlap);
+
+          const hasLeft = centerBox.left - w - margin >= 8;
+          const hasRight = fieldWidth - margin - (centerBox.right + w) >= 8;
+
+          let side: 'left' | 'right';
+          if (hasLeft && hasRight) {
+            // 좌우 균형은 유지하되 대칭 행 정렬이 되지 않도록 시드 기반으로 선택
+            if (leftBoxes.length - rightBoxes.length >= 2) side = 'right';
+            else if (rightBoxes.length - leftBoxes.length >= 2) side = 'left';
+            else side = seededRandom(seed, 2) < 0.5 ? 'left' : 'right';
+          } else {
+            side = hasLeft ? 'left' : 'right';
+          }
+
+          // 좌/우 각 날개의 사용 가능한 폭 안에서 겹치는 태그가 많을수록 메인 콘텐츠에 가깝게, 적을수록 바깥쪽에 산재
+          const wingOffset = overlapGapSteps * 44 + seededRandom(seed, 5) * 90;
+          let x: number;
+          if (side === 'left') {
+            const maxL = Math.max(margin, centerBox.left - w);
+            x = Math.max(margin, maxL - wingOffset);
+          } else {
+            const minR = Math.min(fieldWidth - w - margin, centerBox.right);
+            const maxR = Math.max(minR, fieldWidth - w - margin);
+            x = Math.min(maxR, minR + wingOffset);
+          }
+
+          // 세로 위치도 전체 스크롤 높이 안에 불규칙하게 분산 (높은 overlap은 상단/중단에도 우선 등장)
+          const sideList = side === 'left' ? leftBoxes : rightBoxes;
+          const normalizedSlot =
+            (sideList.length + seededRandom(seed, 6) * 0.85) /
+            Math.max(2, Math.ceil(scatterItems.length / 2) + 0.5);
+          const yRaw =
+            stageTop +
+            Math.min(0.95, Math.max(0, normalizedSlot)) * Math.max(40, totalSpanY - h) +
+            (seededRandom(seed, 7) - 0.5) * 90;
+          const y = Math.max(stageTop, Math.min(stageBottom - h, yRaw));
+
+          const box: Box = { el, x, y, w, h, overlap, side };
+          sideList.push(box);
+          return box;
+        });
+
+        const clampToWing = (b: Box) => {
+          if (b.side === 'left') {
+            const maxL = Math.max(margin, centerBox.left - b.w);
+            b.x = Math.max(margin, Math.min(b.x, maxL));
+          } else {
+            const minR = Math.min(fieldWidth - b.w - margin, centerBox.right);
+            b.x = Math.max(minR, Math.min(b.x, Math.max(minR, fieldWidth - b.w - margin)));
+          }
+          b.y = Math.max(stageTop, Math.min(b.y, Math.max(stageTop, stageBottom - b.h)));
+        };
+
+        for (let iter = 0; iter < 45; iter++) {
+          for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+              const a = boxes[i];
+              const b = boxes[j];
+              if (a.side !== b.side) continue;
+              const ox = Math.min(a.x + a.w + gap, b.x + b.w + gap) - Math.max(a.x, b.x);
+              const oy = Math.min(a.y + a.h + gap, b.y + b.h + gap) - Math.max(a.y, b.y);
+              if (ox > 0 && oy > 0) {
+                const weightA = a.overlap > b.overlap ? 0.2 : a.overlap < b.overlap ? 0.8 : 0.5;
+                const weightB = 1 - weightA;
+                if (ox < oy) {
+                  if (a.x + a.w / 2 < b.x + b.w / 2) {
+                    a.x -= ox * weightA;
+                    b.x += ox * weightB;
+                  } else {
+                    a.x += ox * weightA;
+                    b.x -= ox * weightB;
+                  }
+                } else {
+                  if (a.y + a.h / 2 < b.y + b.h / 2) {
+                    a.y -= oy * weightA;
+                    b.y += oy * weightB;
+                  } else {
+                    a.y += oy * weightA;
+                    b.y -= oy * weightB;
+                  }
+                }
+              }
+            }
+          }
+          for (const b of boxes) clampToWing(b);
+        }
+
+        for (const b of boxes) {
+          b.el.style.left = `${Math.round(b.x)}px`;
+          b.el.style.top = `${Math.round(b.y)}px`;
+          b.el.classList.add('is-positioned');
+        }
+
+        constellation.style.minHeight = '';
+        return;
+      }
+
+      // 스크롤 없는 짧은 콘텐츠: 정중앙 메인 콘텐츠 주변 사방(뷰포트 안)에 스크롤 없이 배치
+      const boxes: Box[] = scatterItems.map((el, i) => {
+        const w = el.offsetWidth || 180;
+        const h = el.offsetHeight || 140;
+        const seed = Number(el.getAttribute('data-seed')) || i + 1;
+        const overlap = overlaps[i];
+        const overlapGapSteps = Math.max(0, maxOverlap - overlap);
+        const angle = i * 2.399963 + (seededRandom(seed, 4) - 0.5) * 0.65;
+        const radialOffset =
+          overlapGapSteps * 75 + Math.floor(i / 8) * 85 + seededRandom(seed, 5) * 32;
+        const rx = centerHalfW + w * 0.55 + 14 + radialOffset;
+        const ry = centerHalfH + h * 0.55 + 12 + radialOffset * 0.72;
+
+        let x = centerX + Math.cos(angle) * rx - w / 2;
+        let y = centerY + Math.sin(angle) * ry - h / 2;
+
+        x = Math.max(margin, Math.min(x, Math.max(margin, fieldWidth - w - margin)));
+        y = Math.max(margin, Math.min(y, Math.max(margin, innerViewportH - h - margin)));
+
+        return { el, x, y, w, h, overlap };
+      });
+
+      const pushOutOfCenter = (b: Box) => {
+        const overlapX = Math.min(b.x + b.w, centerBox.right) - Math.max(b.x, centerBox.left);
+        const overlapY = Math.min(b.y + b.h, centerBox.bottom) - Math.max(b.y, centerBox.top);
+        if (overlapX <= 0 || overlapY <= 0) return;
+
+        const spaceLeft = centerBox.left - b.w - margin;
+        const spaceRight = fieldWidth - margin - (centerBox.right + b.w);
+        const spaceTop = centerBox.top - b.h - margin;
+        const spaceBottom = innerViewportH - margin - (centerBox.bottom + b.h);
+
+        if (overlapX < overlapY && (spaceLeft > 0 || spaceRight > 0)) {
+          const bCx = b.x + b.w / 2;
+          if ((bCx < centerX && spaceLeft > 0) || spaceRight <= 0) {
+            b.x = Math.max(margin, centerBox.left - b.w);
+          } else {
+            b.x = Math.min(fieldWidth - b.w - margin, centerBox.right);
+          }
+        } else if (spaceTop > 0 || spaceBottom > 0) {
+          const bCy = b.y + b.h / 2;
+          if ((bCy < centerY && spaceTop > 0) || spaceBottom <= 0) {
+            b.y = Math.max(margin, centerBox.top - b.h);
+          } else {
+            b.y = Math.min(innerViewportH - b.h - margin, centerBox.bottom);
+          }
+        } else if (spaceLeft > 0 || spaceRight > 0) {
+          const bCx = b.x + b.w / 2;
+          if ((bCx < centerX && spaceLeft > 0) || spaceRight <= 0) {
+            b.x = Math.max(margin, centerBox.left - b.w);
+          } else {
+            b.x = Math.min(fieldWidth - b.w - margin, centerBox.right);
+          }
+        }
+      };
+
+      for (let iter = 0; iter < 50; iter++) {
+        for (const b of boxes) {
+          pushOutOfCenter(b);
+        }
+
+        for (let i = 0; i < boxes.length; i++) {
+          for (let j = i + 1; j < boxes.length; j++) {
+            const a = boxes[i];
+            const b = boxes[j];
+            const ox = Math.min(a.x + a.w + gap, b.x + b.w + gap) - Math.max(a.x, b.x);
+            const oy = Math.min(a.y + a.h + gap, b.y + b.h + gap) - Math.max(a.y, b.y);
+            if (ox > 0 && oy > 0) {
+              const weightA = a.overlap > b.overlap ? 0.2 : a.overlap < b.overlap ? 0.8 : 0.5;
+              const weightB = 1 - weightA;
+              if (ox < oy) {
+                if (a.x + a.w / 2 < b.x + b.w / 2) {
+                  a.x -= ox * weightA;
+                  b.x += ox * weightB;
+                } else {
+                  a.x += ox * weightA;
+                  b.x -= ox * weightB;
+                }
+              } else {
+                if (a.y + a.h / 2 < b.y + b.h / 2) {
+                  a.y -= oy * weightA;
+                  b.y += oy * weightB;
+                } else {
+                  a.y += oy * weightA;
+                  b.y -= oy * weightB;
+                }
+              }
+            }
+          }
+        }
+
+        for (const b of boxes) {
+          b.x = Math.max(margin, Math.min(b.x, Math.max(margin, fieldWidth - b.w - margin)));
+          b.y = Math.max(margin, Math.min(b.y, Math.max(margin, innerViewportH - b.h - margin)));
+          pushOutOfCenter(b);
+        }
+      }
+
+      for (const b of boxes) {
+        b.el.style.left = `${Math.round(b.x)}px`;
+        b.el.style.top = `${Math.round(b.y)}px`;
+        b.el.classList.add('is-positioned');
+      }
+
+      constellation.style.minHeight = '';
+    }
+
+    let rafId = 0;
+    const scheduleLayout = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(layoutScatter);
+    };
+
+    layoutScatter();
+    window.addEventListener('load', scheduleLayout);
+    window.addEventListener('resize', scheduleLayout);
+
+    if (centerStage && typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(scheduleLayout);
+      ro.observe(centerStage);
+    }
+
+    centerStage?.querySelectorAll('img').forEach((img) => {
+      if (!img.complete) {
+        img.addEventListener('load', scheduleLayout, { once: true });
+      }
+    });
+
+    scatterItems.forEach((item) => {
+      item.querySelectorAll('img').forEach((img) => {
+        if (!img.complete) {
+          img.addEventListener('load', scheduleLayout, { once: true });
+        }
+      });
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initArchiveScatter);
+  } else {
+    initArchiveScatter();
+  }
+</script>
+
+<style>
+  .archive-scatter-field {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .scatter-item {
+    position: absolute;
+    width: calc(var(--scatter-w, 190) * 1px);
+    max-width: calc(100vw - 3rem);
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    pointer-events: auto;
+    z-index: var(--scatter-z, 2);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    cursor: pointer;
+  }
+
+  .scatter-item.is-positioned {
+    opacity: 0.92;
+  }
+
+  .scatter-item:hover {
+    opacity: 1;
+    z-index: 30;
+    transform:scale(1.006);
+  }
+
+  /* 15인치 맥북(1440~1560px)보다 작은 데스크탑에서는 관련 아이템 크기만 축소 */
+  @media (min-width: 769px) and (max-width: 1439px) {
+    .scatter-item {
+      width: calc(var(--scatter-w, 190) * clamp(0.58px, 100vw / 1440, 1px));
+    }
+  }
+
+  /* 더 큰 화면에서는 관련 아이템도 메인 컨텐츠와 함께 비율대로 확대 */
+  @media (min-width: 1561px) {
+    .scatter-item {
+      width: calc(var(--scatter-w, 190) * (100vw / 1512));
+    }
+  }
+
+  .scatter-image-stack {
+    position: relative;
+    width: 100%;
+    border: 1px solid #7b0513;
+    background: #d47979;
+    box-shadow: 6px 4px 5px rgba(123, 5, 19, 0.35);
+    overflow: hidden;
+  }
+
+  .scatter-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .scatter-frame.is-active {
+    position: relative;
+    height: auto;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .scatter-frame :global(img) {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: cover;
+  }
+
+  .scatter-video-wrap {
+    width: 100%;
+    border: 1px solid #7b0513;
+    background: #000;
+    box-shadow: 6px 4px 5px rgba(123, 5, 19, 0.35);
+    overflow: hidden;
+  }
+
+  .scatter-video-wrap :global(video),
+  .scatter-video-wrap :global(iframe),
+  .scatter-video-wrap :global(.video-player) {
+    width: 100%;
+    display: block;
+    pointer-events: none;
+  }
+
+  .scatter-text-box {
+    padding: 0.75rem 0.9rem;
+    border: 1px solid #7b0513;
+    background: rgba(212, 121, 121, 0.95);
+    color: #7b0513;
+    box-shadow: 6px 4px 5px rgba(123, 5, 19, 0.35);
+    font-size: 0.7rem;
+    line-height: 1.1rem;
+  }
+
+  .scatter-text-box :global(p) {
+    color: #7b0513;
+    margin-bottom: 0.3rem;
+  }
+
+  .scatter-text-box :global(p:last-child) {
+    margin-bottom: 0;
+  }
+
+  .scatter-text-box :global(.excerpt) {
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .scatter-cursor-tooltip {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    background: #7b0513;
+    color: #d47979;
+    border: 1px solid #d47979;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.72rem;
+    line-height: 1.15;
+    max-width: 280px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 4px 4px 6px rgba(123, 5, 19, 0.35);
+    opacity: 0;
+    transition: opacity 0.1s ease;
+  }
+
+  .scatter-cursor-tooltip.is-visible {
+    opacity: 1;
+  }
+
+  @media (max-width: 768px) {
+    .archive-scatter-field {
+      position: static;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.4rem;
+      align-items: start;
+      width: 100%;
+      pointer-events: auto;
+    }
+
+    .scatter-item {
+      position: static;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      opacity: 1;
+    }
+
+    .scatter-item.scatter-mode-text {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

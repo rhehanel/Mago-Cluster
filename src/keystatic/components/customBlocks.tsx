@@ -1,25 +1,7 @@
 // customBlocks.tsx
 
 import { fields } from '@keystatic/core';
-
-const gridSpanField = fields.select({
-  label: 'Block Width (Grid Span)',
-  options: [
-    { label: 'Full Width (12/12)', value: '12' },
-    { label: '11 Width (11/12)', value: '11' },
-    { label: '10 Width (10/12)', value: '10' },
-    { label: '9 Width (9/12)', value: '9' },
-    { label: '8 Width (8/12)', value: '8' },
-    { label: '7 Width (7/12)', value: '7' },
-    { label: '1/2 Width (6/12)', value: '6' },
-    { label: '5 Width (5/12)', value: '5' },
-    { label: '1/3 Width (4/12)', value: '4' },
-    { label: '1/4 Width (3/12)', value: '3' },
-    { label: '1/6 Width (2/12)', value: '2' },
-    { label: '1 Width (1/12)', value: '1' },
-  ],
-  defaultValue: '12',
-});
+import { gridSpanField } from './glob/commonFields';
 
 export const customBlocks = fields.blocks(
   {
@@ -131,7 +113,7 @@ export const customBlocks = fields.blocks(
               label: "Show alt text as a Caption"
             }),
             link: fields.url({ label: 'Link URL (Optional)' }),
-            width: fields.text({ label: 'Width (Optional, e.g. 200px)' }),
+            gridSpan: gridSpanField,
             height: fields.text({ label: 'Height (Optional, e.g. 150px)' }),
           }),
           { label: 'Images', itemLabel: props => props.fields.alt.value || 'Image' }

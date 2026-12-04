@@ -2,6 +2,7 @@
 import TimeDisplay from '../glob/TimeDisplay.astro';
 import GlobalImage from '../GlobalImage.astro';
 import VideoPlayer from '../blocks/VideoPlayer.astro';
+import ExcerptText from './ExcerptText.astro';
 
 interface Props {
   item: any;
@@ -54,15 +55,7 @@ const videoData = item.video;
         /* 💡 3. 비디오도 썸네일도 없을 때 본문 텍스트(300자) 출력 */
         <a href={targetUrl}>
           <div class="text-fallback-wrap">
-            <div class="excerpt">
-              {item.excerpt
-                .replace(/\\(\r?\n)/g, '$1') // 줄 끝에 붙은 \ 제거
-                .replace(/\\$/, '')          // 글자 수 자르기로 맨 끝에 남은 \ 제거
-                .split(/\n{2,}/)             // 그냥 엔터(연 구분) 기준으로만 <p> 분리
-                .map((stanza: string) => (
-                  <p>{stanza}</p>
-              ))}
-            </div>
+            <ExcerptText text={item.excerpt} />
           </div>
         </a>
       ) : null}

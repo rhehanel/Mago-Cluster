@@ -21,17 +21,45 @@ export const gridSpanField = fields.select({
   defaultValue: '12',
 });
 
-export const tagsField = fields.array(
-  fields.relationship({
-    label: 'Category and tags',
-    collection: 'tags',
-    validation: { isRequired: true },
-  }),
-  {
-    label: 'Tags',
-    itemLabel: (props: any) => props.value ?? 'Select a category or tag',
-  }
+function createTaxonomyField(
+  collection: 'tags' | 'mediaTypes',
+  itemLabel: string,
+  arrayLabel: string,
+  emptyLabel: string,
+) {
+  return fields.array(
+    fields.relationship({
+      label: itemLabel,
+      collection,
+      validation: { isRequired: true },
+    }),
+    {
+      label: arrayLabel,
+      itemLabel: (props: any) => props.value ?? emptyLabel,
+    },
+  );
+}
+
+export const tagsField = createTaxonomyField('tags', 'Tag', 'Tags', 'Select a tag');
+
+export const mediaTypesField = createTaxonomyField(
+  'mediaTypes',
+  'Media Type',
+  'Media Types',
+  'Select a media type',
 );
+
+export const previewModeField = fields.select({
+  label: 'Preview Display Mode (썸네일/아카이브 노출 방식)',
+  description: 'Unset(자동) 선택 시 Video → Image → Text 순서의 기본 로직을 따릅니다.',
+  options: [
+    { label: 'Unset (Auto)', value: 'auto' },
+    { label: 'Video Only', value: 'video' },
+    { label: 'Image Only', value: 'image' },
+    { label: 'Text Only', value: 'text' },
+  ],
+  defaultValue: 'auto',
+});
 
 export function createContentField(
   collectionName: 'posts' | 'works' | 'archives' | 'scraps' | 'people',

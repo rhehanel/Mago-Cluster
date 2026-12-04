@@ -7,6 +7,8 @@ import PostItem from '../components/timeline/PostItem.astro';
 import WorkItem from '../components/timeline/WorkItem.astro';
 import ArchiveItem from '../components/timeline/ArchiveItem.astro';
 import ScrapItem from '../components/timeline/ScrapItem.astro';
+import { toEntrySlug } from '../utils/slug';
+import { extractExcerpt, extractFirstImage, extractFirstVideo } from '../utils/preview';
 
 const posts = await getCollection('posts');
 const works = await getCollection('works');
@@ -24,80 +26,26 @@ function getSortDate(data: any) {
   return isNaN(parsedDate.getTime()) ? new Date(0) : parsedDate;
 }
 
-function extractFirstVideo(data: any, body?: string) {
-  const blocks = data.blocks || [];
-  for (const block of blocks) {
-    if (!block.value) continue;
-    if (block.discriminant === 'video') {
-      return block.value;
-    }
-  }
-
-  if (body) {
-    const videoTagMatch = body.match(/<video[^>]*src=["'](.*?)["']/i);
-    if (videoTagMatch && videoTagMatch[1]) {
-      return { url: videoTagMatch[1], isDirectFile: true };
-    }
-
-    const iframeMatch = body.match(/<iframe[^>]*src=["'](.*?)["']/i);
-    if (iframeMatch && iframeMatch[1]) {
-      return { url: iframeMatch[1], isEmbed: true };
-    }
-
-    const videoUrlMatch = body.match(/(https?:\/\/[\S]+\.(?:mp4|webm|ogv))/i);
-    if (videoUrlMatch && videoUrlMatch[1]) {
-      return { url: videoUrlMatch[1], isDirectFile: true };
-    }
-  }
-
-  return null;
-}
-
-function extractFirstImage(data: any, body?: string) {
-  if (data.coverImage) return data.coverImage;
-  const blocks = data.blocks || [];
-  for (const block of blocks) {
-    if (!block.value) continue;
-    if (block.discriminant === 'image' && block.value.image) return block.value.image;
-    if ((block.discriminant === 'rowImages' || block.discriminant === 'columnImages') && block.value.images?.length > 0) {
-      if (block.value.images[0]?.image) return block.value.images[0].image;
-    }
-  }
-  if (body) {
-    const mdImageMatch = body.match(/!\[.*?\]\((.*?)\)/);
-    if (mdImageMatch && mdImageMatch[1]) return mdImageMatch[1];
-    const htmlImageMatch = body.match(/<img.*?src=["'](.*?)["']/);
-    if (htmlImageMatch && htmlImageMatch[1]) return htmlImageMatch[1];
-  }
-  return null;
-}
-
-function extractExcerpt(body?: string) {
-  if (!body) return '';
-  
-  // 💡 HTML 및 마크다운 특수문자 제거 시 \n(줄바꿈)은 유지
-  const plainText = body
-    .replace(/<[^>]*>?/gm, '')
-    .replace(/[#*_[\]>]/g, '')
-    .replace(/\n{3,}/g, '\n\n') // 3번 이상 연속된 줄바꿈은 2번(단락 구분)으로 정리
-    .trim();
-
-  return plainText.length > 300 ? plainText.substring(0, 300) + '...' : plainText;
-}
-
 // 1. 전체 데이터 수집 및 정렬
 const allItems = [
   ...posts.map(p => ({ ...p, collectionType: 'posts' })),
   ...works.map(w => ({ ...w, collectionType: 'works' })),
   // ...archives.map(a => ({ ...a, collectionType: 'archives' })),
   ...scraps.map(s => ({ ...s, collectionType: 'scraps' }))
-].map(item => ({
-  ...item,
-  sortDate: getSortDate(item.data),
-  video: extractFirstVideo(item.data, item.body),
-  thumbnail: extractFirstImage(item.data, item.body),
-  excerpt: extractExcerpt(item.body)
-}));
+].map(item => {
+  const mode = item.data.previewMode || 'auto';
+  const rawVideo = extractFirstVideo(item.data, item.body);
+  const rawThumbnail = extractFirstImage(item.data, item.body);
+  const rawExcerpt = extractExcerpt(item.body, item.data);
+
+  return {
+    ...item,
+    sortDate: getSortDate(item.data),
+    video: mode === 'image' || mode === 'text' ? null : rawVideo,
+    thumbnail: mode === 'video' || mode === 'text' ? null : rawThumbnail,
+    excerpt: mode === 'video' || mode === 'image' ? '' : rawExcerpt,
+  };
+});
 
 allItems.sort((a, b) => b.sortDate.getTime() - a.sortDate.getTime());
 
@@ -121,13 +69,7 @@ allItems.forEach((item, index) => {
       {columns.map((colItems) => (
         <div class="masonry-column">
           {colItems.map((item) => {
-            const rawId = item.id;
-            const cleanSlug = (item as any).slug || rawId
-              .replace(/\/index$/, '')
-              .replace(/\.(mdoc|md|mdx)$/, '')
-              .toLowerCase()
-              .trim()
-              .replace(/\s+/g, '-');
+            const cleanSlug = (item as any).slug || toEntrySlug(item.id);
               
             const targetUrl = `/${item.collectionType}/${cleanSlug}`;
             const timeData = item.data.displayTime || null;
@@ -152,24 +94,23 @@ allItems.forEach((item, index) => {
         </div>
       ))}
 
-      {/* 💡 추가된 모달창 (.masonry-column과 같은 레벨) */}
-      {/* 기본적으로 숨겨져 있으며, is-open 클래스가 추가되면 화면 중앙에 표시됩니다. */}
-      <div id="timeline-modal" class="modal-overlay" aria-hidden="false">
-        <div class="modal-window" role="dialog" aria-modal="true">
-          <button type="button" id="modal-close-btn" class="modal-close-btn" aria-label="닫기">
-            &times;
-          </button>
-          <div id="modal-body" class="modal-body">
-            REVOLUTION
-            <br>
-            IS
-            <br>
-            NOW
-          </div>
-        </div>
-      </div>
     </div>
   </main>
+
+  <div id="timeline-modal" slot="overlay" class="modal-overlay" aria-hidden="false">
+    <div class="modal-window" role="dialog" aria-modal="true">
+      <button type="button" id="modal-close-btn" class="modal-close-btn" aria-label="닫기">
+        &times;
+      </button>
+      <div id="modal-body" class="modal-body">
+        REVOLUTION
+        <br>
+        IS
+        <br>
+        NOW
+      </div>
+    </div>
+  </div>
 </Layout>
 
 <script>
