@@ -1251,6 +1251,7 @@ h1.title {
   }
 
   .navigation {
+    --nav-radius: 138px;
     --nav-border: 0.5rem;
     --nav-pivot: calc(var(--nav-core) / 2 + var(--nav-border));
   }

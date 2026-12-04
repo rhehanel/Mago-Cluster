@@ -204,7 +204,7 @@ const getNavBaseAngle = (idx: number) => {
 			if (sweepDeg <= 0.1) return 'polygon(50% 50%, 50% 50%, 50% 50%)';
 			if (sweepDeg >= 359.9) return '';
 
-			const startDeg = -120;
+			const startDeg = -130;
 			const endDeg = startDeg + sweepDeg;
 			const points: string[] = ['50% 50%'];
 
