@@ -192,6 +192,84 @@ const getNavBaseAngle = (idx: number) => {
 			pie.classList.add('is-rotatable');
 		}
 
+		let currentSweep = 0;
+		let targetSweep = 0;
+		let sweepStart = 0;
+		let sweepAnimStart = 0;
+		let sweepRafId: number | null = null;
+		let isHoverOpen = false;
+		let isClickOpen = false;
+
+		const buildPieClipPath = (sweepDeg: number): string => {
+			if (sweepDeg <= 0.1) return 'polygon(50% 50%, 50% 50%, 50% 50%)';
+			if (sweepDeg >= 359.9) return 'none';
+
+			const startDeg = -120;
+			const points: string[] = ['50% 50%'];
+			const pushRay = (deg: number) => {
+				const rad = (deg * Math.PI) / 180;
+				const x = 50 + 150 * Math.sin(rad);
+				const y = 50 - 150 * Math.cos(rad);
+				points.push(`${x.toFixed(2)}% ${y.toFixed(2)}%`);
+			};
+
+			pushRay(startDeg);
+			const endDeg = startDeg + sweepDeg;
+			for (let step = startDeg + 45; step < endDeg; step += 45) {
+				pushRay(step);
+			}
+			pushRay(endDeg);
+
+			return `polygon(${points.join(', ')})`;
+		};
+
+		const applySweep = (deg: number) => {
+			currentSweep = deg;
+			const clip = buildPieClipPath(deg);
+			(pie.style as any).webkitClipPath = clip;
+			pie.style.clipPath = clip;
+			nav.classList.toggle('is-pie-visible', deg > 0.1 || targetSweep > 0);
+		};
+
+		const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+		const easeInOutCubic = (t: number) =>
+			t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+		const tickSweep = (now: number) => {
+			const isOpening = targetSweep > sweepStart;
+			const duration = isOpening ? 1150 : 950;
+			const rawT = Math.min(1, (now - sweepAnimStart) / duration);
+			const eased = isOpening ? easeOutCubic(rawT) : easeInOutCubic(rawT);
+			const nextDeg = sweepStart + (targetSweep - sweepStart) * eased;
+			applySweep(nextDeg);
+
+			if (rawT < 1) {
+				sweepRafId = requestAnimationFrame(tickSweep);
+			} else {
+				sweepRafId = null;
+				applySweep(targetSweep);
+			}
+		};
+
+		const animateSweepTo = (nextTarget: number) => {
+			if (targetSweep === nextTarget && sweepRafId !== null) return;
+			if (targetSweep === nextTarget && Math.abs(currentSweep - nextTarget) < 0.1) {
+				applySweep(nextTarget);
+				return;
+			}
+			if (sweepRafId !== null) {
+				cancelAnimationFrame(sweepRafId);
+				sweepRafId = null;
+			}
+			targetSweep = nextTarget;
+			sweepStart = currentSweep;
+			sweepAnimStart = performance.now();
+			nav.classList.toggle('is-pie-visible', nextTarget > 0 || currentSweep > 0.1);
+			sweepRafId = requestAnimationFrame(tickSweep);
+		};
+
+		applySweep(0);
+
 		let wheelOffset = 0;
 		let hoverVelocity = 0;
 		let rafId: number | null = null;
@@ -368,10 +446,12 @@ const getNavBaseAngle = (idx: number) => {
 			true
 		);
 
-		const setOpen = (open: boolean) => {
-			nav.classList.toggle('is-open', open);
-			trigger.setAttribute('aria-expanded', String(open));
-			if (!open) {
+		const syncMenuOpenState = () => {
+			const shouldOpen = isClickOpen || isHoverOpen;
+			nav.classList.toggle('is-open', shouldOpen);
+			trigger.setAttribute('aria-expanded', String(shouldOpen));
+			animateSweepTo(shouldOpen ? 360 : 0);
+			if (!shouldOpen) {
 				stopHoverLoop();
 				if (document.activeElement instanceof HTMLElement && nav.contains(document.activeElement)) {
 					document.activeElement.blur();
@@ -379,21 +459,60 @@ const getNavBaseAngle = (idx: number) => {
 			}
 		};
 
+		const hoverFineQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+		trigger.addEventListener('pointerenter', (e) => {
+			if (e.pointerType === 'touch' || !hoverFineQuery.matches) return;
+			isHoverOpen = true;
+			syncMenuOpenState();
+		});
+
+		pie.addEventListener('pointerenter', (e) => {
+			if (e.pointerType === 'touch' || !hoverFineQuery.matches) return;
+			if (isHoverOpen || isClickOpen) {
+				isHoverOpen = true;
+				syncMenuOpenState();
+			}
+		});
+
+		nav.addEventListener('pointerleave', (e) => {
+			if (e.pointerType === 'touch' || !hoverFineQuery.matches) return;
+			isHoverOpen = false;
+			syncMenuOpenState();
+		});
+
+		nav.addEventListener('focusin', (e) => {
+			if (e.target instanceof Element && e.target.matches(':focus-visible')) {
+				if (!isClickOpen && !isHoverOpen) {
+					isClickOpen = true;
+					syncMenuOpenState();
+				}
+			}
+		});
+
 		trigger.addEventListener('click', (e) => {
 			e.stopPropagation();
-			setOpen(!nav.classList.contains('is-open'));
+			isClickOpen = !isClickOpen;
+			if (!isClickOpen) {
+				isHoverOpen = false;
+			}
+			syncMenuOpenState();
 		});
 
 		document.addEventListener('click', (e) => {
 			const target = e.target as Node | null;
 			if (!target || (!trigger.contains(target) && !pie.contains(target))) {
-				setOpen(false);
+				isClickOpen = false;
+				isHoverOpen = false;
+				syncMenuOpenState();
 			}
 		});
 
 		document.addEventListener('keydown', (e) => {
 			if (e.key === 'Escape') {
-				setOpen(false);
+				isClickOpen = false;
+				isHoverOpen = false;
+				syncMenuOpenState();
 			}
 		});
 	}

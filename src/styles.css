@@ -198,18 +198,11 @@ hr {
   box-shadow: -1px 2px 64px rgb(111, 5, 18, 0.2) inset;
 }
 
-@property --nav-sweep {
-  syntax: '<angle>';
-  inherits: true;
-  initial-value: 0deg;
-}
-
 .navigation {
   --nav-radius: 170px;
   --nav-core: 2.2rem;
   --nav-border: 1rem;
   --nav-pivot: calc(var(--nav-core) / 2 + var(--nav-border));
-  --nav-sweep: 0deg;
   position: fixed;
   right: 0;
   bottom: 0;
@@ -221,6 +214,9 @@ hr {
 }
 
 .nav-trigger {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
   position: absolute;
   right: 0;
   bottom: 0;
@@ -253,20 +249,11 @@ hr {
   border-radius: 50%;
   background: radial-gradient(circle, #d47979 58%, #7b0513 100%);
   overflow: hidden;
-  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   touch-action: none;
-  -webkit-mask-image: conic-gradient(
-    from -120deg at center,
-    #000 0deg var(--nav-sweep),
-    transparent var(--nav-sweep)
-  );
-  mask-image: conic-gradient(
-    from -120deg at center,
-    #000 0deg var(--nav-sweep),
-    transparent var(--nav-sweep)
-  );
-  transition: --nav-sweep 1s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.1s linear 0.9s;
+  -webkit-clip-path: polygon(50% 50%, 50% 50%, 50% 50%);
+  clip-path: polygon(50% 50%, 50% 50%, 50% 50%);
   z-index: 1;
 }
 
@@ -278,26 +265,9 @@ hr {
   cursor: grabbing;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .navigation:hover .nav-pie {
-    --nav-sweep: 360deg;
-    opacity: 1;
-    pointer-events: auto;
-    transition: --nav-sweep 3s cubic-bezier(0.2, 1, 0.34, 1.56), opacity 0.24s ease 0s;
-  }
-
-  .navigation:hover .nav-pie li {
-    opacity: 1;
-    transition: opacity 0.24s ease 0s;
-  }
-}
-
-.navigation:focus-within .nav-pie,
-.navigation.is-open .nav-pie {
-  --nav-sweep: 360deg;
-  opacity: 1;
+.navigation.is-pie-visible .nav-pie {
+  visibility: visible;
   pointer-events: auto;
-  transition: --nav-sweep 4s cubic-bezier(0.2, 1, 0.34, 1.56), opacity 0.24s ease 0s;
 }
 
 .nav-pie ul {
@@ -323,15 +293,7 @@ hr {
   font-family: 'Kiya', serif;
   transform-origin: right center;
   transform: rotate(var(--nav-current-rot, calc(90deg + var(--nav-base-angle, -45deg))));
-  opacity: 0;
-  transition: opacity 0.1s linear 0.9s;
   align-items: center;
-}
-
-.navigation:focus-within .nav-pie li,
-.navigation.is-open .nav-pie li {
-  opacity: 1;
-  transition: opacity 0.24s ease 0s;
 }
 
 .nav-pie li {
@@ -1291,6 +1253,7 @@ h1.title {
 
   .navigation {
     --nav-border: 0.5rem;
+    --nav-pivot: calc(var(--nav-core) / 2 + var(--nav-border));
   }
 
   .collection-filters {
